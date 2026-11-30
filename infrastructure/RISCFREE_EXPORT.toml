@@ -2,7 +2,7 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.0"
 riscfree_version = "0.1.0"
-commit = "4c8278c49828089e147f0e2ee9c2db79da27ea67"
+commit = "1291e18409f446b2f3f660c629ccc9aea54173ac"
 dirty = false
 
 [files]
@@ -25,7 +25,7 @@ dirty = false
 "infrastructure/build-support/rust_object.rs" = "65aeb44eaf0c19331588e13022b4488536f67295f2aa4b1e6cd77dd5093a8d04"
 "infrastructure/container/Dockerfile" = "f6ab6af4f1540ed787d050d6db91d7efe4e767db3b1f43cea3c98181224d80e5"
 "infrastructure/container/acceptance.sh" = "01b94db34a7a185423c9ca8784add015691ff3ab3f8bad341b4f1a469c8015d1"
-"infrastructure/container/riscfree-prepare" = "87104c238d3f39cff0a72093da4da653e3932babba004e09d663462fc3ce202c"
+"infrastructure/container/riscfree-prepare" = "f1381854a74edb5dc050f5bf5560db4a40b386399dd0e83bb72bb4c28fdc77b3"
 "infrastructure/emulator/.cargo/config.toml" = "e25c5ee3eb156cadb221c92cd9bfdcc0638e122f5993cec2141638e01c316aa9"
 "infrastructure/emulator/Cargo.lock" = "9d0091d94f0f49d50fc428733b1f1c081f8f929f55d1e9676883c55b38e2a00d"
 "infrastructure/emulator/Cargo.toml" = "c3d4c53cf0964687e5e85c739a99ecfc6939cf0dfe0509c1c2aeb9e6331fc416"
