@@ -2,13 +2,13 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.0"
 riscfree_version = "0.1.0"
-commit = "2afc7a9564b38fc387efd12ece169fe4146c8cde"
+commit = "38c2ff2eb1ab783f0449c9aec9e03c0ec7aba6c3"
 dirty = false
 
 [files]
 ".devcontainer/devcontainer.json" = "1b5ed05d7d654e59ce803835ac5bf8884d2ae2a78ff15134136a432033d575d3"
 ".dockerignore" = "3066197a36130ce17694e7a9845a9da0735f1c469dc4bc61b4cf4c4c0bdc8f77"
-".github/workflows/image.yml" = "6650ba49da9df37c207bed935dd837eae5e12f1d5cc2d1b7e5a7e40d71daabe1"
+".github/workflows/image.yml" = "57f78829b1a942d21dcdbd9b1a83526c8c861be77f09687cdd355b0e32cddf19"
 ".github/workflows/verify.yml" = "15abc532bc8fd39f78c2196514e87c7c9397d3a315a1da38901bc43eda8cef89"
 ".gitignore" = "38cba4db8becc19496b1159ab46160895cb3bead0da0880f6369f301522afbad"
 "AGENTS.md" = "05ae4290dce19cd592e4b0d1ebf13fdccc4a3d0a24391cdd7a73f53ff235cad1"
