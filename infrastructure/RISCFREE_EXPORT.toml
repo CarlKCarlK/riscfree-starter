@@ -2,7 +2,7 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.0"
 riscfree_version = "0.1.0"
-commit = "f01f9e72101cbef672f017c7565d06c30b742776"
+commit = "2afc7a9564b38fc387efd12ece169fe4146c8cde"
 dirty = false
 
 [files]
@@ -17,11 +17,11 @@ dirty = false
 "README.md" = "7a154503aeb0e8429811671be3d6ec10810cd988fdf9c222d671bd16da2dd70b"
 "docs/assurance.md" = "77b098bc0c1c764d8f509729983e6c36d74751fbb4ba38d4a5d327698b0e94c1"
 "docs/codespaces.md" = "b2699b2b40f25f6e094b7297108238c6fc5933be46058b014716e923b293c89f"
-"docs/docker.md" = "2134bdd78317e30ae58fb56713128f6a35291bac651a96a3895fc631b4109915"
+"docs/docker.md" = "64f3d9567131cc6da63ce8ee2d156ebbc0fc885401a718ed931e37030e8db65b"
 "docs/native-install.md" = "3e58fb80ca910a8740c7b18c34072a449688168519087df15afadac33229a8b7"
 "docs/proof-guide.md" = "72fe22ba6dd9fdc819722da4d71d08ce472c9056cab2b8dd63d1529b48f59439"
 "docs/updating.md" = "4fb026502781ebb4bc3302a262ba97884da5ff0579c7001fa2572669567b3a14"
-"docs/wsl-containers.md" = "aaac099513ad566fb8232a6c1f065d9d907dcfb5fee2f704627281dd76240811"
+"docs/wsl-containers.md" = "8c360e94c19e215f8ba01cccc4f76f7b29c9ccc955135a528163b318702cfd41"
 "infrastructure/build-support/rust_object.rs" = "65aeb44eaf0c19331588e13022b4488536f67295f2aa4b1e6cd77dd5093a8d04"
 "infrastructure/container/Dockerfile" = "f6ab6af4f1540ed787d050d6db91d7efe4e767db3b1f43cea3c98181224d80e5"
 "infrastructure/container/acceptance.sh" = "01b94db34a7a185423c9ca8784add015691ff3ab3f8bad341b4f1a469c8015d1"
