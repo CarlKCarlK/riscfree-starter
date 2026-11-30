@@ -2,13 +2,13 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.0"
 riscfree_version = "0.1.0"
-commit = "1d6b8fd5719b2f2c7a6b3caf764fffea76918c0d"
+commit = "cb65ac7dad399b992cd080fd35a9e647e714a785"
 dirty = false
 
 [files]
 ".devcontainer/devcontainer.json" = "1b5ed05d7d654e59ce803835ac5bf8884d2ae2a78ff15134136a432033d575d3"
 ".dockerignore" = "3066197a36130ce17694e7a9845a9da0735f1c469dc4bc61b4cf4c4c0bdc8f77"
-".github/workflows/image.yml" = "053a7bfdecbf5dd38f244afa60d11d01bec5c93768fff90ebfd6d03d94bcf192"
+".github/workflows/image.yml" = "8017eefbc98463d80085a68e1909b965da050f74b1d1a4dd9135f1176dfdf78f"
 ".github/workflows/verify.yml" = "15abc532bc8fd39f78c2196514e87c7c9397d3a315a1da38901bc43eda8cef89"
 ".gitignore" = "38cba4db8becc19496b1159ab46160895cb3bead0da0880f6369f301522afbad"
 "AGENTS.md" = "05ae4290dce19cd592e4b0d1ebf13fdccc4a3d0a24391cdd7a73f53ff235cad1"
@@ -20,7 +20,7 @@ dirty = false
 "docs/proof-guide.md" = "72fe22ba6dd9fdc819722da4d71d08ce472c9056cab2b8dd63d1529b48f59439"
 "docs/wsl-containers.md" = "72e25f45ebffc1363950b16ad5717cd3f9b5ea0523090a667eb24c4803ec7cb8"
 "infrastructure/build-support/rust_object.rs" = "65aeb44eaf0c19331588e13022b4488536f67295f2aa4b1e6cd77dd5093a8d04"
-"infrastructure/container/Dockerfile" = "4453ecf0fcd1ac945799a43c59f17578d7f7fa239312135d8aeebd18a420794b"
+"infrastructure/container/Dockerfile" = "433982117698625cdb92b6f99898183ec9ae19a7edd9ca06035ba2c4d27de58b"
 "infrastructure/container/acceptance.sh" = "01b94db34a7a185423c9ca8784add015691ff3ab3f8bad341b4f1a469c8015d1"
 "infrastructure/container/riscfree-prepare" = "56375af8950f0177135452663fb6ae6e22716072eb3a8be3fba6104db9cc274d"
 "infrastructure/emulator/.cargo/config.toml" = "e25c5ee3eb156cadb221c92cd9bfdcc0638e122f5993cec2141638e01c316aa9"
