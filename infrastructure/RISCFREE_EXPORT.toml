@@ -2,7 +2,7 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.0"
 riscfree_version = "0.1.0"
-commit = "f3cfd9de1d8449152d16c9fae09c836b8208bc94"
+commit = "45c48046d126ef79dc900aa1618f8cd51a7f1b6f"
 dirty = false
 
 [files]
@@ -79,7 +79,7 @@ dirty = false
 "routines/Cargo.lock" = "572810bf3af193ae22addf3f0677c591f6d4af83fb504c38e2bffdda275ef1b0"
 "routines/Cargo.toml" = "f9a2ae04917309d2edc114285871d86bd63e275fa30bb5eaeb7d3d7f4bcfd2e2"
 "routines/cases.rs" = "b664d1bc39b10469d454c18de3bacab3c40e5c220c070ffc10beb0942a95a08e"
-"routines/cases/popcount128.rs" = "0903ced3d8920bf791e668f461f9c5aabc600ef0c376be294d412812af974d36"
+"routines/cases/popcount128.rs" = "77cdfd43e3eaa4164baaf4f1c779bafaa4d90ffbab5288515a631e9d1d5d09c0"
 "routines/src/lib.rs" = "671dc2b300c2417385e22df12dd9166b2a86e65da74f3b3fb31b38afd264c7cb"
 "rust-toolchain.toml" = "962d2b93c6ca47a4de4c0c3ac6136342ac842cc261b3c2e4ba18918e5fffc511"
 "specs/todo.md" = "c038dc8efaa99a6b89fc45e47cdc069232af3949956473237de74915e1ce971b"
