@@ -2,7 +2,7 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.0"
 riscfree_version = "0.1.0"
-commit = "99893aef23123df4c3fa619b85ac2fe64a245fec"
+commit = "7d049ddba13d42bfaf8ff66d2cbaf6a8b67480d1"
 dirty = false
 
 [files]
@@ -25,8 +25,9 @@ dirty = false
 "docs/vscode.md" = "d5fe3d54629274b3fccca7c6223c445d44b3add5c4781c6111bf68f91f7333df"
 "docs/wsl-containers.md" = "9fb0e6d3431c7132503cb5b1802f634887d817d72d37a4955e310c9e7f52c08f"
 "infrastructure/build-support/rust_object.rs" = "65aeb44eaf0c19331588e13022b4488536f67295f2aa4b1e6cd77dd5093a8d04"
-"infrastructure/container/Dockerfile" = "0d6b53e92379e66a34338bf6a5c78c14b52e046b6aec5123e76ccaeb46f38ef6"
+"infrastructure/container/Dockerfile" = "105012ead668a43f13ec9b3c3a029c3f8d0976e3031cb2998bebe784725c0454"
 "infrastructure/container/acceptance.sh" = "01b94db34a7a185423c9ca8784add015691ff3ab3f8bad341b4f1a469c8015d1"
+"infrastructure/container/prompt.sh" = "0210847696e69bee9a52b1330a89dec994e6974766cde1128469db98a36bd8ae"
 "infrastructure/container/riscfree-prepare" = "8a734281ff4d9d26fcfba16f9e868e69739a6db5f9c03d111a855cd72bd8eea5"
 "infrastructure/emulator/.cargo/config.toml" = "9ee281cd3f35fc54148f7acf9124aa2a7bf81af24e9b91048e107d1d6876a3ba"
 "infrastructure/emulator/Cargo.lock" = "9d0091d94f0f49d50fc428733b1f1c081f8f929f55d1e9676883c55b38e2a00d"
