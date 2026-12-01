@@ -2,7 +2,7 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.0"
 riscfree_version = "0.1.0"
-commit = "de0b73695ded96b4f8f1f321dded49cc38cc3485"
+commit = "f3cfd9de1d8449152d16c9fae09c836b8208bc94"
 dirty = false
 
 [files]
@@ -26,7 +26,7 @@ dirty = false
 "infrastructure/container/Dockerfile" = "0d6b53e92379e66a34338bf6a5c78c14b52e046b6aec5123e76ccaeb46f38ef6"
 "infrastructure/container/acceptance.sh" = "01b94db34a7a185423c9ca8784add015691ff3ab3f8bad341b4f1a469c8015d1"
 "infrastructure/container/riscfree-prepare" = "8a734281ff4d9d26fcfba16f9e868e69739a6db5f9c03d111a855cd72bd8eea5"
-"infrastructure/emulator/.cargo/config.toml" = "e25c5ee3eb156cadb221c92cd9bfdcc0638e122f5993cec2141638e01c316aa9"
+"infrastructure/emulator/.cargo/config.toml" = "9ee281cd3f35fc54148f7acf9124aa2a7bf81af24e9b91048e107d1d6876a3ba"
 "infrastructure/emulator/Cargo.lock" = "9d0091d94f0f49d50fc428733b1f1c081f8f929f55d1e9676883c55b38e2a00d"
 "infrastructure/emulator/Cargo.toml" = "c3d4c53cf0964687e5e85c739a99ecfc6939cf0dfe0509c1c2aeb9e6331fc416"
 "infrastructure/emulator/build.rs" = "44f965a6e50bf90d4ed64123289f51c2152b52d6461d167b9b315a4c846d85e2"
