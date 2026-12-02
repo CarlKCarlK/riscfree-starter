@@ -1,6 +1,5 @@
 import Riscfree.Linked
 import Routines.Popcount128
-import Routines.Popcount128.Nonvacuity
 
 /-!
 # The registry of verified routines
@@ -12,13 +11,13 @@ nonvacuity theorems. `just prove` reads this registry to check
 * that every global function of the `routines` object is registered, so
   nothing appears verified by accident;
 * each routine's linked bytes and control transfers in every executable;
-* that each correctness theorem proves exactly its statement, and that the
-  statement still matches the digest a reviewer approved in
+* that each correctness and decoding theorem names the table, and that
+  behavior and coverage match the digest a reviewer approved in
   `proof/Routines/approved-statements.txt`;
-* that each nonvacuity theorem uses the correctness theorem;
+* an application of the approved theorem to concrete witnesses;
 * the axioms on each routine's execution path.
 
-Add one entry per routine, and import its proof and nonvacuity modules above.
+Add one entry per routine, and import its proof above.
 `just reset-proof <symbol>` removes a routine's entry, imports, proof files,
 and approval, so that `just prove` fails until it is proved again.
 -/
@@ -32,6 +31,7 @@ def registry : List Routine :=
       instructions := Popcount128.instructions
       correctness := ``Popcount128.popcount128SailCorrect
       statement := ``Popcount128.Spec
-      nonvacuity := [``Popcount128.Nonvacuity.nonvacuous] } ]
+      nonvacuity := [``Popcount128.nonvacuous]
+      stack := some ``Popcount128.popcount128Stack } ]
 
 end Routines

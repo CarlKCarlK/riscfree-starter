@@ -64,6 +64,13 @@ FROM tools
 LABEL org.opencontainers.image.source="https://github.com/CarlKCarlK/riscfree-starter" \
       org.opencontainers.image.description="Prebuilt environment for the riscfree starter: verify compiled Rust with Lean and the Sail RISC-V model" \
       org.opencontainers.image.licenses="MIT OR Apache-2.0"
+# `rustfmt` and Clippy for the pinned toolchain, which `rust-toolchain.toml` in
+# this working directory selects. They are added here, not in `tools`, so that
+# adding them does not rebuild the Lean layers built on `tools`.
+RUN export CARGO_HOME=/opt/cargo \
+    && rustup component add rustfmt clippy \
+    && rustup which rustfmt && rustup which clippy-driver \
+    && chmod -R a+rX /opt && chmod -R a+rwX /opt/rustup
 COPY --from=build /opt/riscfree-starter/build/.lake/packages /opt/riscfree-starter/lake/packages
 COPY --from=build /opt/riscfree-starter/build/.lake/build /opt/riscfree-starter/lake/build
 COPY --from=build /opt/riscfree-starter/build/infrastructure/RISCFREE_EXPORT.toml /opt/riscfree-starter/RISCFREE_EXPORT.toml
@@ -73,7 +80,8 @@ COPY --chmod=755 infrastructure/container/riscfree-prepare /usr/local/bin/riscfr
 # the WSL Containers guide does) starts out writable.
 COPY infrastructure/container/prompt.sh /etc/riscfree-prompt.sh
 RUN echo '. /etc/riscfree-prompt.sh' >> /etc/bash.bashrc \
-    && mkdir -p /workspace && chown ubuntu:ubuntu /workspace
+    && mkdir -p /workspace && chown ubuntu:ubuntu /workspace \
+    && install -d -m 0700 -o ubuntu -g ubuntu /home/ubuntu/.codex
 # `ubuntu` (uid 1000) is the default user, as on most single-user Linux hosts;
 # `docker run --user "$(id -u):$(id -g)"` runs as the host user instead.
 USER ubuntu

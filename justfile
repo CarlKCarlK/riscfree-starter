@@ -14,7 +14,8 @@ setup:
     set -euo pipefail
     just audit-proofs
     mapfile -t paths < <({{harness}})
-    { cat infrastructure/scripts/RoutineChecks.lean
+    { printf 'import Routines\n'
+      cat infrastructure/scripts/StatementDigest.lean infrastructure/scripts/RoutineChecks.lean
       printf '#eval RoutineChecks.setup "%s" "%s" "%s"\n' "${paths[1]}" "${paths[0]}" "{{scratch}}"
     } | lake env lean -DwarningAsError=true --stdin
 
@@ -41,30 +42,93 @@ draft-table symbol:
     mapfile -t paths < <({{harness}})
     python3 infrastructure/scripts/lean_table.py "{{llvm_objdump}}" "${paths[0]}" "{{symbol}}"
 
-# Print an elaborated statement for review, for example `just statement Routines.<Name>.Spec`.
-[doc("Print a statement for review")]
+# Print the behavior and the coverage obligation before review.
+[doc("Print a behavioral statement and its input coverage for review")]
 statement name:
-    printf 'import Routines\nset_option pp.fieldNotation false\n#print %s\n' "{{name}}" | lake env lean --stdin
-
-# For reviewers only: record the digest of a statement you have read and approve.
-[doc("Reviewers only: approve a statement you have read")]
-approve-statement name:
     #!/usr/bin/env bash
     set -euo pipefail
-    just build-proofs
-    digest=$({ cat infrastructure/scripts/RoutineChecks.lean
-        printf '#eval RoutineChecks.printDigest "%s".toName\n' "{{name}}"; } \
-        | lake env lean --stdin | awk -v name="{{name}}" '$1 == name { print $2 }')
-    [[ -n "$digest" ]] || { echo "could not compute the digest of {{name}}" >&2; exit 1; }
-    python3 - "{{name}}" "$digest" <<'PYTHON'
+    statement="{{name}}"
+    lake build "$statement"
+    namespace=${statement%.*}
+    {
+        printf 'import %s\nset_option pp.fieldNotation false\n' "$statement"
+        printf '#print %s\n' "$statement" "$namespace.Correct" "$namespace.Coverage" \
+            "$namespace.Premises" "$namespace.ReturnsIn" \
+            Riscfree.RV32.WithinStackBudget Riscfree.RV32.CallEntry Riscfree.RV32.CallResult \
+            Riscfree.RV32.LinkedTrace Riscfree.RV32.StepAccess Riscfree.RV32.StackRange.spWithin \
+            Riscfree.RV32.Program.images Riscfree.RV32.Program.Disjoint Riscfree.RV32.Program.text \
+            Riscfree.RV32.StackAccessible Riscfree.RV32.StackRange.below Riscfree.RV32.RegisterFrame
+    } | lake env lean --stdin
+
+[doc("Compute the approval digest without writing an approval")]
+statement-digest symbol name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    symbol="{{symbol}}"
+    statement="{{name}}"
+    [[ "$symbol" =~ ^[A-Za-z_][A-Za-z0-9_]*$ && "$statement" =~ ^Routines(\.[A-Za-z_][A-Za-z0-9_]*)+\.Spec$ ]]
+    lake build "$statement" >&2
+    { printf 'import %s\n' "$statement"
+      cat infrastructure/scripts/StatementDigest.lean
+      printf '#eval StatementDigest.printDigest "%s" "%s".toName\n' "$symbol" "$statement"
+    } | lake env lean -DwarningAsError=true --stdin
+
+# For reviewers only: record the digest of behavior and coverage you have read.
+[doc("Reviewers only: approve a behavioral statement and coverage")]
+approve-statement symbol name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Approval is a person's decision. Refuse without an interactive terminal
+    # (coding agents usually run commands without one), and require the
+    # reviewer to type the symbol. `RISCFREE_APPROVE_IN_TEST=1` is for the
+    # checker's own automated tests; agents must never set it. This guards
+    # against accidents; the trusted record is the reviewed Git history.
+    if [[ "${RISCFREE_APPROVE_IN_TEST:-}" != 1 ]]; then
+        if [[ ! -t 0 || ! -t 1 ]]; then
+            echo "approve-statement: run this yourself, in a terminal; approvals are for people" >&2
+            exit 1
+        fi
+    fi
+    record=$(just statement-digest "{{symbol}}" "{{name}}")
+    if [[ "${RISCFREE_APPROVE_IN_TEST:-}" != 1 ]]; then
+        just statement "{{name}}"
+        echo "Digest record: $record"
+        read -r -p "To approve this statement for {{symbol}}, type {{symbol}}: " answer
+        if [[ "$answer" != "{{symbol}}" ]]; then
+            echo "approve-statement: not approved" >&2
+            exit 1
+        fi
+    fi
+    python3 - "{{symbol}}" "{{name}}" "$record" <<'PYTHON'
+    import re
     import sys
     from pathlib import Path
-    name, digest = sys.argv[1:]
+
+    symbol, name, record = sys.argv[1:]
+    fields = record.split()
+    if len(fields) != 3 or fields[:2] != [symbol, name] or not re.fullmatch(r"[0-9a-f]{64}", fields[2]):
+        sys.exit(f"could not compute the digest of {name}")
     path = Path("proof/Routines/approved-statements.txt")
-    lines = [line for line in path.read_text().splitlines() if line.split()[:1] != [name]]
-    path.write_text("\n".join(lines + [f"{name} {digest}"]) + "\n")
-    print(f"approved {name} {digest}")
+    lines = [line for line in path.read_text().splitlines() if line.split()[:1] not in ([symbol], [name])]
+    path.write_text("\n".join(lines + [record]) + "\n")
+    print(f"approved {record}")
     PYTHON
+
+# For people only: start the next experiment from the verified baseline. It
+# archives the current changes as the local ref `refs/experiments/<time>`
+# (`discard` skips the archive), then restores the baseline, keeping `.lake`,
+# `target/`, and editor and agent settings. Coding agents must never run this
+# or `mark-baseline`. The confirmation protects against accidents; it is not a
+# security boundary.
+[doc("People only: archive (or `discard`) this experiment and restore the baseline")]
+reset-experiment mode="archive":
+    @bash infrastructure/scripts/experiment.sh reset {{quote(mode)}}
+
+# For people only: record the current clean, verified commit as the baseline
+# that `reset-experiment` restores. It runs `just verify` first.
+[doc("People only: verify this commit and make it the experiment baseline")]
+mark-baseline:
+    @bash infrastructure/scripts/experiment.sh mark-baseline
 
 # Remove a routine's statement, proof, nonvacuity, table, registry entry, and
 # approval, keeping its Rust code and test cases, to reconstruct the proof.
@@ -76,58 +140,13 @@ reset-proof symbol:
 # the linked machine code. Fails unless every function in `src/lib.rs` has an
 # approved statement and a proof.
 [doc("Verify every routine; fails while any is unproved")]
-prove:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    logs="{{scratch}}/logs"
-    mkdir -p "$logs"
-    just fetch-proof-deps
-    python3 infrastructure/scripts/check_proof_sources.py
-    # Independent checks run at the same time, each into its own log; every log
-    # is printed afterwards, and any failure fails `prove`. The QEMU harness
-    # (Cargo) builds while Lean builds.
-    {{harness}} > "$logs/harness-paths" 2> "$logs/harness.log" &
-    harness_job=$!
-    just build-proofs
-    harness_status=0
-    wait "$harness_job" || harness_status=$?
-    # The axiom audit runs alongside the routine checks and axiom-path search.
-    just axiom-audit > "$logs/axiom-audit.log" 2>&1 &
-    audit_job=$!
-    routine_status=0
-    # Bash ignores `set -e` inside a command whose status is tested, so every
-    # step below is chained with `&&`; a stale argument file is removed first.
-    rm -f "{{scratch}}/axiom-path-arguments"
-    if (( harness_status == 0 )); then
-        {
-            mapfile -t paths < "$logs/harness-paths" &&
-            { cat infrastructure/scripts/RoutineChecks.lean
-              printf '#eval RoutineChecks.run "%s" "%s" "%s"\n' "${paths[1]}" "${paths[0]}" "{{scratch}}"
-            } | lake env lean -DwarningAsError=true --stdin &&
-            mapfile -t arguments < "{{scratch}}/axiom-path-arguments" &&
-            lake env lean --run infrastructure/scripts/AxiomPaths.lean "${arguments[@]}"
-        } > "$logs/routine-checks.log" 2>&1 || routine_status=$?
-    else
-        echo "(skipped: the QEMU harness did not build)" > "$logs/routine-checks.log"
-        routine_status=$harness_status
-    fi
-    audit_status=0
-    wait "$audit_job" || audit_status=$?
-    failed=()
-    for check in harness:$harness_status axiom-audit:$audit_status routine-checks:$routine_status; do
-        name=${check%%:*}
-        echo "== $name"
-        cat "$logs/$name.log"
-        [[ ${check##*:} == 0 ]] || failed+=("$name")
-    done
-    if (( ${#failed[@]} )); then
-        echo "prove: failed: ${failed[*]} (logs in $logs)" >&2
-        exit 1
-    fi
-    echo "prove: every routine is verified."
+prove mode="verbose":
+    @bash infrastructure/scripts/verify_starter.sh prove {{quote(mode)}} {{quote(scratch)}}
 
-# Everything CI checks: `just prove`, then the test cases under QEMU.
-verify: prove emulate
+# Everything CI checks: the proof checks, then the test cases under QEMU.
+[doc("Verify proofs and run QEMU tests; add verbose for full diagnostics")]
+verify mode="quiet":
+    @bash infrastructure/scripts/verify_starter.sh verify {{quote(mode)}} {{quote(scratch)}}
 
 # The longest replays, which `kernel-check` starts first.
 slowest-replays := "Riscfree.RV32.DecoderNormalForm"

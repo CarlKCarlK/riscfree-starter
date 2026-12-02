@@ -98,13 +98,13 @@ PowerShell: first download the image (about 4 GB), and wait until the command
 returns to the prompt by itself:
 
 ```powershell
-wslc pull ghcr.io/carlkcarlk/riscfree-starter:dev
+wslc pull ghcr.io/carlkcarlk/riscfree-starter:0.1.1
 ```
 
 Then:
 
 ```powershell
-wslc run --rm -v riscfree-starter:/workspace ghcr.io/carlkcarlk/riscfree-starter:dev git clone https://github.com/CarlKCarlK/riscfree-starter.git
+wslc run --rm -v riscfree-starter:/workspace ghcr.io/carlkcarlk/riscfree-starter:0.1.1 git clone https://github.com/CarlKCarlK/riscfree-starter.git
 ```
 
 This creates the volume `riscfree-starter`, clones the repository into it,
@@ -116,7 +116,7 @@ copy with GitHub's **Use this template** button and clone that instead.)
 PowerShell:
 
 ```powershell
-wslc run --rm -it -v riscfree-starter:/workspace -w /workspace/riscfree-starter ghcr.io/carlkcarlk/riscfree-starter:dev
+wslc run --rm -it -v riscfree-starter:/workspace -w /workspace/riscfree-starter ghcr.io/carlkcarlk/riscfree-starter:0.1.1
 ```
 
 The first time, the container copies the compiled Lean libraries (about 8 GB)
@@ -132,9 +132,9 @@ Container:
 just verify
 ```
 
-It takes a few minutes the first time and about a minute after that. It
-succeeded if it ends without an `error:` line and returns to the prompt
-(`echo $?` then prints `0`); its last lines include `popcount128 PASS`.
+It takes a few minutes the first time and about a minute after that.
+Look for `verify: PASS` and the log directory at the end. Use
+`just verify verbose` for the full terminal output.
 
 ## Working with your files
 
@@ -160,7 +160,7 @@ succeeded if it ends without an `error:` line and returns to the prompt
   Then `exit`, and in PowerShell:
 
   ```powershell
-  wslc pull ghcr.io/carlkcarlk/riscfree-starter:dev
+  wslc pull ghcr.io/carlkcarlk/riscfree-starter:0.1.1
   ```
 
   The next start copies the new compiled libraries. `wslc image list` shows

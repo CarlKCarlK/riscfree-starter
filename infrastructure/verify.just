@@ -52,12 +52,21 @@ kernel-check jobs="auto":
         (( jobs < 1 )) && jobs=1
     fi
     echo "kernel-check: $jobs parallel replays" >&2
+    results=$(mktemp -d)
+    status=0
     dependency_modules=$(python3 "{{verify-scripts}}/check_proof_sources.py" --dependency-modules)
     { printf '%s\n' {{ slowest-replays }}; \
         { find proof -name '*.lean' | sed -e 's|^proof/||' -e 's|\.lean$||' -e 's|/|.|g'; \
         printf '%s\n' "$dependency_modules"; } | sort | \
         grep -vxF -e '' {{ prepend("-e ", slowest-replays) }}; } | \
-        xargs -P "$jobs" -I {} sh -c '/usr/bin/time -f "replayed $1 in %e s, peak %M KB" lake env lean --run "{{verify-scripts}}/KernelCheck.lean" "$1" > /dev/null' sh {}
+        xargs -P "$jobs" -I {} sh -c '/usr/bin/time -o "$2/$1.time" -f "replayed $1 in %e s, peak %M KB" lake env lean --run "{{verify-scripts}}/KernelCheck.lean" "$1" > /dev/null' sh {} "$results" ||
+        status=$?
+    # Each replay writes its own result: parallel replays writing one stream
+    # interleave and can lose lines, which made the count unreliable.
+    cat "$results"/*.time
+    echo "kernel-check: $(find "$results" -name '*.time' | wc -l) modules replayed" >&2
+    rm -r "$results"
+    exit "$status"
 
 # Fetch the locked sources before restoring artifacts or scanning proof sources.
 [private]
@@ -81,7 +90,21 @@ build-proofs:
     #!/usr/bin/env bash
     set -euo pipefail
     mathlib_ready() { lake -q build --rehash --no-build +Mathlib > /dev/null 2>&1; }
-    if ! mathlib_ready; then
+    # The completeness check rehashes all of Mathlib (about 4 s), and so does the
+    # `lake build --rehash` below. After one check passes, the marker records the
+    # pins it passed for, and the check is skipped while they and Mathlib's root
+    # module remain. The marker only decides whether to download the cache: the
+    # build below still rehashes every file and checks every trace, so a stale
+    # marker can cost a rebuild, never accept a stale result. Delete it (or
+    # `.lake`) to force the check.
+    marker=.lake/riscfree-mathlib-ready
+    pins=$(cat lake-manifest.json lean-toolchain | sha256sum)
+    if [[ -f .lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean && -f "$marker" &&
+        "$(cat "$marker")" == "$pins" ]]; then
+        :
+    elif mathlib_ready; then
+        printf '%s\n' "$pins" > "$marker"
+    else
         # Individual downloads can fail transiently, and the cache client can report
         # success with files missing. Each retry fetches only the missing files.
         for attempt in 1 2 3; do
@@ -95,5 +118,6 @@ build-proofs:
                 exit 1
             fi
         done
+        printf '%s\n' "$pins" > "$marker"
     fi
     lake build --rehash

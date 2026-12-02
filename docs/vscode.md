@@ -22,13 +22,13 @@ PowerShell, once. If you have not downloaded the image yet, download it first
 and wait until the command returns to the prompt by itself (about 4 GB):
 
 ```powershell
-wslc pull ghcr.io/carlkcarlk/riscfree-starter:dev
+wslc pull ghcr.io/carlkcarlk/riscfree-starter:0.1.1
 ```
 
 Then start the container:
 
 ```powershell
-wslc run -d --name riscfree-starter -v riscfree-starter:/workspace -v riscfree-starter-home:/home/ubuntu -w /workspace/riscfree-starter ghcr.io/carlkcarlk/riscfree-starter:dev sleep infinity
+wslc run -d --name riscfree-starter -v riscfree-starter:/workspace -v riscfree-starter-home:/home/ubuntu -w /workspace/riscfree-starter ghcr.io/carlkcarlk/riscfree-starter:0.1.1 sleep infinity
 ```
 
 This starts a container named `riscfree-starter` in the background and
@@ -76,8 +76,8 @@ container:
 just verify
 ```
 
-It takes about a minute. It succeeded if it ends without an `error:` line
-(`echo $?` then prints `0`); its last lines include `popcount128 PASS`.
+It takes about a minute. Look for `verify: PASS` and the log directory
+at the end. Use `just verify verbose` for the full terminal output.
 
 ### Later
 
@@ -106,7 +106,7 @@ It takes about a minute. It succeeded if it ends without an `error:` line
   ```powershell
   wslc stop riscfree-starter
   wslc remove riscfree-starter
-  wslc pull ghcr.io/carlkcarlk/riscfree-starter:dev
+  wslc pull ghcr.io/carlkcarlk/riscfree-starter:0.1.1
   ```
 
   and start a new container with step 1. Your files are in the volumes, so

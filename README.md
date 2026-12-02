@@ -10,13 +10,15 @@ counts the one bits in four 32-bit words:
 ```rust
 #[unsafe(no_mangle)]
 pub extern "C" fn popcount128(words: &[u32; 4]) -> u8 {
-    let mut total = 0u32;
+    let mut total = 0u8;
     for word in words {
-        total += word.count_ones();
+        total += word.count_ones() as u8;
     }
-    total as u8
+    total
 }
 ```
+
+At most 128 one bits contribute to the count, so it fits in a byte.
 
 Check that it works, then delete the proof and rebuild it with your own AI
 coding agent.
@@ -42,16 +44,18 @@ Every way ends the same: a terminal in which you run
 just verify
 ```
 
-It takes a few minutes, and succeeds when it finishes without an `error:`
-line (its exit status is 0); its last lines include `popcount128 PASS`. To
-update later, see [docs/updating.md](docs/updating.md).
+It takes a few minutes. Look for `verify: PASS` at the end. Each stage
+reports its result, and the final line gives the location of the full logs
+under `target/checks/logs/`. Run `just verify verbose` to see the full
+output in the terminal. See [docs/updating.md](docs/updating.md) to update
+later.
 
 If you already use Docker, this is all you need:
 
 ```bash
 git clone https://github.com/CarlKCarlK/riscfree-starter.git
 cd riscfree-starter
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/workspace" ghcr.io/carlkcarlk/riscfree-starter:dev
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/workspace" ghcr.io/carlkcarlk/riscfree-starter:0.1.1
 ```
 
 **We recommend VS Code** with any of these: it gives you Lean's and Rust's
@@ -67,8 +71,12 @@ first time, needs 16 GB.
 ## What `just verify` checks
 
 - The Lean proof shows that the 28 linked instructions of `popcount128`,
-  run on the Sail RISC-V model, return the number of one bits, write no
-  memory, and return to the caller.
+  run on the Sail RISC-V model, return the number of one bits and return to
+  the caller. The statement allows the routine to read only the four input
+  words and its stack, and to write only within a reviewed stack budget of
+  64 bytes below the stack pointer. A separate theorem proves this
+  implementation's own stack requirement, 0 bytes, which `just verify`
+  reports beside the budget. The caller must leave the budget free.
 - The statement of that theorem is the one a person reviewed and approved;
   any change to it needs a new approval.
 - The executable holds exactly the proved bytes.
@@ -87,13 +95,59 @@ Then ask your coding agent (Claude Code, Codex, or another) to verify
 `popcount128`. It follows [`AGENTS.md`](AGENTS.md): it drafts a Lean statement
 of the specification and stops for you to review and approve it with
 `just approve-statement`, then writes the proof until `just verify` passes.
+An implementation change can reuse the same approval.
 `git restore proof` brings back the original.
+
+## Start each experiment from the same baseline
+
+Once, in a clean checkout where `just verify` passes, record it as the
+baseline:
+
+```bash
+just mark-baseline   # runs just verify, then tags this commit experiment-baseline
+```
+
+(A checkout of a release tag `v<version>` matching `lakefile.toml` uses that
+tag when there is no `experiment-baseline`.) After each experiment, return to
+it:
+
+```bash
+just reset-experiment           # archive this experiment locally, then reset
+just reset-experiment discard   # reset without an archive, for throwaway runs
+```
+
+It shows what changed, asks you to type `reset` (or `discard`), archives the
+experiment as the local Git ref `refs/experiments/<date-time>` (unless you
+discard it), and restores the baseline's Rust code,
+proofs, instruction tables, statements, approvals, and infrastructure. Files
+the experiment added are removed; Git-ignored build output (`.lake`,
+`target/`) stays, so only what differs is rebuilt, and `just verify` passes
+without a new approval. It works offline. It neither archives nor removes
+hidden files and directories at the top of the checkout that Git does not
+track, such as `.vscode/`, `.env`, and coding agents' project settings, which
+can hold credentials; it keeps your working copy of
+`.devcontainer/`; and it leaves everything outside the checkout alone,
+including your extensions, agent sign-ins, and conversation history.
+
+An archive is not a branch, so `git push` (even `--all` or `--tags`) never
+sends it. List archives with `git for-each-ref refs/experiments`, inspect one
+with `git log -p refs/experiments/<date-time>`, keep one as a branch with
+`git branch <name> refs/experiments/<date-time>`, and delete one with
+`git update-ref -d refs/experiments/<date-time>`.
+
+Both commands are for you to run at your own terminal; coding agents are told
+never to run them. The typed confirmation protects against accidents; it is
+not a security boundary.
+
+Start a new AI conversation for each independent experiment, so that what the
+agent learned earlier does not carry over.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `just verify` | Everything: `just prove`, then the tests under QEMU |
+| `just verify` | Verify the proofs and run QEMU tests, with concise stage results |
+| `just verify verbose` | Run the same checks and print all diagnostics |
 | `just prove` | Verify every routine; fails while any is unproved |
 | `just test` | Run the tests natively with `cargo test` (tests are not a proof) |
 | `just emulate` | Run the same tests on the RISC-V code, under QEMU |
@@ -101,8 +155,10 @@ of the specification and stops for you to review and approve it with
 | `just disasm popcount128` | Show a routine's linked machine code |
 | `just draft-table popcount128` | Draft a routine's Lean instruction table |
 | `just statement NAME` | Print a statement for review |
-| `just approve-statement NAME` | Reviewers only: approve a statement |
+| `just approve-statement SYMBOL NAME` | Reviewers only: approve behavior and input coverage |
 | `just reset-proof popcount128` | Remove a routine's proof, to rebuild it |
+| `just reset-experiment [discard]` | You only: archive (or discard) this experiment and restore the baseline |
+| `just mark-baseline` | You only: verify this clean commit and make it the baseline |
 | `just kernel-check` | Replay every proof through Lean's kernel |
 
 ## Learn more
@@ -114,6 +170,7 @@ of the specification and stops for you to review and approve it with
   container.
 - [docs/container.md](docs/container.md): how the container image is built,
   and how to change it.
+- [Supported instructions](docs/supported-instructions.md) lists the RV32IM subset and its execution assumptions.
 - [AGENTS.md](AGENTS.md): instructions for coding agents.
 
 You work in `src/lib.rs` (Rust), `tests/integration.rs` (its tests), and

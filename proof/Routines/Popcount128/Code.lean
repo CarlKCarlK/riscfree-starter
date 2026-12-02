@@ -1,4 +1,5 @@
 import Riscfree.RV32.Decode
+import Riscfree.RV32.ABI
 
 /-!
 # Linked code of `popcount128`
@@ -43,7 +44,7 @@ def instructions : List (BitVec 32 × instruction) :=
   , (0x030888b3, .MUL (reg 16, reg 17, reg 17,
       { result_part := .Low, signed_rs1 := .Signed, signed_rs2 := .Signed }))  --  88: mul a7, a7, a6
   , (0x0188d893, .SHIFTIOP (24, reg 17, reg 17, .SRLI))  --  92: srli a7, a7, 0x18
-  , (0x00b885b3, .RTYPE (reg 11, reg 17, reg 11, .ADD))  --  96: add a1, a7, a1
+  , (0x011585b3, .RTYPE (reg 17, reg 11, reg 11, .ADD))  --  96: add a1, a1, a7
   , (0xfcc512e3, .BTYPE (0x1fc4, reg 12, reg 10, .BNE))  -- 100: bne a0, a2, 40
   , (0x0ff5f513, .ITYPE (255, reg 11, reg 10, .ANDI))  -- 104: zext.b a0, a1
   , (0x00008067, .JALR (0, reg 1, reg 0))  -- 108: ret
@@ -52,13 +53,14 @@ def instructions : List (BitVec 32 × instruction) :=
 -- Sail decodes `mul` only when `misa.M` is set.
 set_option maxRecDepth 32768 in
 set_option maxHeartbeats 16000000 in
-theorem linkedWordsDecode (state : Machine)
-    (privilege : Sail.readReg Register.cur_privilege state = .ok .Machine state)
-    (landingPad : get_xLPE .Machine state = .ok false state)
-    {misa : RegisterType Register.misa}
-    (misaRead : Sail.readReg Register.misa state = .ok misa state)
-    (multiply : _get_Misa_M misa = 1#1) :
-    ∀ entry ∈ instructions, ext_decode entry.1 state = .ok entry.2 state := by
+theorem linkedWordsDecode : TableDecodes instructions := by
+  intro state privilege landingPad misa misaRead multiply
   decode_table instructions [privilege, landingPad, misaRead, multiply]
+
+-- The program: this routine calls no helper.
+def program : Program := { main := instructions }
+
+theorem programDecodes : ProgramDecodes program :=
+  ⟨linkedWordsDecode, by simp [program]⟩
 
 end Routines.Popcount128

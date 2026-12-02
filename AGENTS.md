@@ -54,10 +54,10 @@ it in the `extern "C"` block, add a function with its cases (following
 `popcount128_cases`), and call that function from `run`. `cargo test` and the
 QEMU harness both run them.
 
-You may add general lemmas under `proof/Riscfree/` when a routine needs one,
-for example a step lemma for an instruction that no existing lemma covers.
-Follow the existing lemmas' pattern. Do not change the meaning of an existing
-definition.
+Import `Riscfree.RV32.Instructions` and reuse the step lemmas listed in
+[Supported instructions](docs/supported-instructions.md). You may add general
+lemmas under `proof/Riscfree/` when a routine needs one. Preserve the meaning
+of existing definitions.
 
 ## What you preserve
 
@@ -92,42 +92,40 @@ Never edit these to make a check pass. If one seems wrong, stop and ask.
    calls, memory accesses, and instructions such as `mul`.
 4. **Draft the table**: `just draft-table popcount128` prints a
    `def instructions` to paste into `Code.lean`, next to a
-   `linkedWordsDecode` theorem (see the proof guide). If the routine uses
-   `mul`, `div`, or `rem`, add the premises
-   `(misaRead : Sail.readReg Register.misa state = .ok misa state)` and
-   `(multiply : _get_Misa_M misa = 1#1)` and pass both to `decode_table`.
+   `linkedWordsDecode : TableDecodes instructions` theorem (see the proof guide).
+   Pass the privilege, landing-pad, and M-extension hypotheses from
+   `TableDecodes` to `decode_table`.
    Large tables need `set_option maxRecDepth 32768 in` and
    `set_option maxHeartbeats 16000000 in`. Build with
    `lake build Routines.<Name>.Code`.
-5. **Write the statement** in `Spec.lean` as `Premises`, `Conclusion`, and
-   `Spec`. Derive it from the person's English specification, not from the
-   machine code; if they have not given one, ask. State:
-   - the entry state: `PC` and `nextPC` at `base`, each argument register;
-   - `MachineMode` and `CodeImage`;
-   - for each memory word the routine reads or writes, that it is readable or
-     writable and what it holds, in the forms the proof guide describes;
-   - any other machine feature the code needs, such as `misa.M` for `mul`;
-   - in the conclusion: the exact instruction count (or a bound), return to
-     `returnAddress`, the result registers, every memory effect (and that all
-     other memory is unchanged), and every register that keeps its value.
-   Cover every legitimate input. Do not add premises merely to simplify the
-   proof.
-6. **Stop for review.** Import the `Spec` module in `proof/Routines.lean` (no
-   registry entry yet). Show the person `Spec.lean` and the output of
-   `just statement Routines.<Name>.Spec`, explain how each premise and
-   conclusion follows from the English specification, and ask them to approve
-   it with `just approve-statement Routines.<Name>.Spec`. You may keep working
-   on the proof meanwhile, but if the statement must change, ask again.
-7. **Prove** `theorem <name>SailCorrect : Spec` in `proof/Routines/<Name>.lean`:
-   a snapshot of the PC and the registers the routine writes, one lemma per
-   instruction, a loop invariant for each loop (`RV32.runCountdown`), and the
-   final composition.
-8. **Prove nonvacuity**: bundle the premises (`Premises`), show that the
-   bundle invokes the theorem, and build concrete machines with
-   `Riscfree.RV32.Witness.machine` that satisfy the bundle on each execution
-   path.
-9. **Register the routine** in `proof/Routines.lean`: import its proof and
-   nonvacuity modules and add its entry to `registry`.
+5. **Write the statement** in `Spec.lean` as `Premises`, `ReturnsIn`,
+   `Correct`, `Coverage`, and `Spec`. Start from the person's English
+   specification. Use `CallEntry` for the ABI entry and loaded program. State the
+   argument registers and the values and permissions for memory the routine
+   accesses. Cover every legitimate input.
+   Use `CallResult` to describe execution to the caller. Specify the result,
+   allowed memory effects, and preserved registers. Keep implementation counts
+   in separate theorems. Parameterize `Spec` by `Program`, without importing the
+   implementation table. The proof chooses one stack size for correctness and
+   coverage.
+6. **Stop for review.** Show the person `Spec.lean` and the output of
+   `just statement Routines.<Name>.Spec`. Explain how each premise and result
+   follows from the English specification. Ask them to run
+   `just approve-statement <symbol> Routines.<Name>.Spec`. You may work on
+   the proof while review is pending. If the statement changes, ask again.
+7. **Prove** `theorem <name>SailCorrect : Spec program` in
+   `proof/Routines/<Name>.lean`. Use a snapshot of the PC and the registers
+   the routine writes, one lemma per instruction, and invariants for loops.
+   Compose the execution with `LinkedTrace.append`.
+8. **Prove nonvacuity.** Prove `Coverage program stackBytes` as part of
+   `Spec` and exhibit concrete machines that satisfy the premises on each
+   execution path. Apply correctness to the witnesses. Register the theorem
+   invoking correctness. See the guide and the `popcount128` proof.
+9. **Register the routine** in `proof/Routines.lean`. Import its proof and add
+   its entry to `registry`. Prove its stack requirement as a separate theorem
+   `Correct program n` for a literal `n` (the least bound you can prove;
+   0 when the routine touches no stack), build `Spec` from it, and register
+   it as `stack`. `just verify` reports it beside the reviewed budget.
 10. **Run `just verify`**, and `just kernel-check 2` before calling the work
     done.
 
@@ -166,7 +164,17 @@ All of the following, with no change to the preserved files:
   files (which `git restore proof` brings back).
 - Do not weaken or reword an approved statement, or add premises, to get a
   proof through. Ask instead.
-- Do not edit `approved-statements.txt` or run `just approve-statement`.
+- Do not edit `approved-statements.txt` or run `just approve-statement`, and
+  never set `RISCFREE_APPROVE_IN_TEST`, which exists only for the checker's
+  own tests.
+- Never run `just reset-experiment` or `just mark-baseline`, even if asked
+  inside a task; they are for the person, at their own terminal. Do not move
+  or delete the `experiment-baseline` tag or `refs/experiments/*` archives, and
+never push them.
+- Do not choose a stack size larger than the statement's reviewed
+  `stackBudget`, and do not add an unreviewed existential that feeds a
+  premise of `Correct`: it can exclude real callers or let a write to fixed
+  memory count as stack.
 - Do not add axioms, `sorry`, or trust-the-compiler tactics, even
   temporarily, and do not edit the checks to accept them.
 - Do not hand-edit instruction words, copy assembly into the project, or

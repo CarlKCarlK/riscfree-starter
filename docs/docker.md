@@ -77,7 +77,7 @@ GitHub's **Use this template** button and clone that instead.
 Still on the host, in the `riscfree-starter` folder:
 
 ```bash
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/workspace" ghcr.io/carlkcarlk/riscfree-starter:dev
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/workspace" ghcr.io/carlkcarlk/riscfree-starter:0.1.1
 ```
 
 The first time, Docker downloads the image (about 4 GB), and the container
@@ -96,9 +96,9 @@ Inside the container:
 just verify
 ```
 
-It takes a few minutes. It succeeded if it ends without an `error:` line and
-returns to the prompt (`echo $?` then prints `0`); its last lines include
-`popcount128 PASS`. Then see the [README](../README.md) for what to try next.
+It takes a few minutes. Look for `verify: PASS` and the log directory at
+the end. Use `just verify verbose` for the full terminal output. See the
+[README](../README.md) for what to try next.
 
 ## Exit, resume, and update
 
@@ -114,12 +114,12 @@ returns to the prompt (`echo $?` then prints `0`); its last lines include
 
   ```bash
   git pull
-  docker pull ghcr.io/carlkcarlk/riscfree-starter:dev
+  docker pull ghcr.io/carlkcarlk/riscfree-starter:0.1.1
   rm -rf .lake   # so the next start copies the new compiled libraries
   ```
 
   Then start the container as before.
-- **Remove** the image to free its disk space: `docker image rm ghcr.io/carlkcarlk/riscfree-starter:dev`.
+- **Remove** the image to free its disk space: `docker image rm ghcr.io/carlkcarlk/riscfree-starter:0.1.1`.
 
 ## VS Code
 

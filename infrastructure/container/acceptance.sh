@@ -5,13 +5,14 @@
 #
 # Run from the repository root of a starter checkout, on a host with Docker
 # and Git. It clones the checkout, runs the container as the host user, and
-# checks that:
+# checks that the default development user has a private, writable agent state
+# directory in the image and in a mounted home. It then checks that:
 #   1. `just verify` passes on a fresh clone (timed, including copying the
 #      prebuilt Lean build into the clone; the image is already pulled);
+#   1a. rustfmt and Clippy of the pinned toolchain work offline;
 #   2. every file the container created belongs to the host user;
 #   3. editing the Rust function makes `just prove` reject the linked bytes;
-#   4. editing the approved statement makes `just prove` demand a new
-#      approval, and approving it makes `just prove` pass again;
+#   4. editing an approved premise makes `just prove` demand a new approval;
 #   5. after `just reset-proof popcount128`, `just setup` and `just emulate`
 #      pass and `just prove` rejects the unproved routine.
 # It writes a Markdown summary to <work directory>/summary.md.
@@ -45,12 +46,51 @@ expect_failure() {
     echo "acceptance: $what was rejected as expected"
 }
 
+check_development_home='
+    test "$(id -un)" = ubuntu
+    test "$HOME" = /home/ubuntu
+    test -d "$HOME/.codex"
+    test -w "$HOME/.codex"
+    test "$(stat -c "%a %u %g" "$HOME/.codex")" = "700 $(id -u) $(id -g)"
+'
+# Bypass startup for the baked-in directory, then use startup with a fresh mount.
+docker run --rm --entrypoint sh "$image" -ec "$check_development_home"
+docker run --rm --tmpfs /home/ubuntu:uid=1000,gid=1000,mode=0700 \
+    "$image" sh -ec "$check_development_home"
+echo "| Private agent state directory writable by the development user | yes |" >> "$summary"
+
 # 1. A fresh clone, then `just verify`.
 start=$(date +%s)
 git clone -q "$source" "$reader"
-run just verify
+verify_output="$work/verify-output.log"
+run just verify | tee "$verify_output"
+grep -Eq '^PASS QEMU tests[[:blank:]]+[0-9]+\.[0-9]{3} s$' "$verify_output"
+grep -q '^verify: PASS' "$verify_output"
+if grep -q ': rejected as expected$' "$verify_output"; then
+    echo "acceptance: default verification printed individual negative tests" >&2
+    exit 1
+fi
 verify_seconds=$(( $(date +%s) - start ))
 echo "| Fresh clone to \`just verify\` passing (image already pulled) | $verify_seconds s |" >> "$summary"
+
+# rustfmt and Clippy are installed for the pinned toolchain. Without a
+# network, rustup cannot download them on demand, so this checks the image.
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$reader:/workspace" "$image" sh -ec '
+    channel=$(sed -n "s/^channel = \"\(.*\)\"$/\1/p" rust-toolchain.toml)
+    for component in rustfmt clippy; do
+        rustup component list --installed | grep -qx "$component-.*"
+    done
+    for tool in rustfmt clippy-driver; do
+        case "$(rustup which "$tool")" in
+            */toolchains/"$channel"-*/bin/"$tool") ;;
+            *) echo "acceptance: $tool is not from the pinned toolchain $channel" >&2; exit 1 ;;
+        esac
+    done
+    rustfmt --version
+    cargo fmt --version
+    cargo clippy --version
+'
+echo "| rustfmt and Clippy for the pinned toolchain, offline | yes |" >> "$summary"
 
 # 2. Ownership: the container ran as the host user.
 foreign=$(find "$reader" ! -user "$(id -u)" | head -n 5)
@@ -62,20 +102,18 @@ fi
 echo "| Created files owned by the host user (uid $(id -u)) | yes |" >> "$summary"
 
 # 3. A changed Rust function no longer matches the proof.
-sed -i 's|for word in words {|for word in words.iter().rev() {|' "$reader/src/lib.rs"
+sed -i 's/^    total$/    total + 1/' "$reader/src/lib.rs"
 git -C "$reader" diff --quiet -- src && { echo "acceptance: the Rust edit did not apply" >&2; exit 1; }
 expect_failure "bytes differ from the Lean proof" "an edited Rust function" just prove
 git -C "$reader" checkout -q -- src
 echo "| Editing the Rust function invalidates its verification | yes |" >> "$summary"
 
-# 4. A changed statement needs a new approval; approving it restores success.
+# 4. A changed statement needs a new approval.
 spec="$reader/proof/Routines/Popcount128/Spec.lean"
-sed -i 's|^  image : CodeImage instructions base machine$|&\n  extra : True := trivial|' "$spec"
+sed -i '/^  entry : CallEntry /a\  extra : True := trivial' "$spec"
 grep -q '^  extra : True := trivial$' "$spec" || { echo "acceptance: the statement edit did not apply" >&2; exit 1; }
-expect_failure "changed since a reviewer approved it" "an edited statement" just prove
-run just approve-statement Routines.Popcount128.Spec
-run just prove
-git -C "$reader" checkout -q -- proof
+expect_failure "approved statement or digest differs" "an edited statement" just prove
+git -C "$reader" restore -- proof/Routines/Popcount128/Spec.lean
 echo "| Editing the statement requires a new approval | yes |" >> "$summary"
 
 # 5. Resetting the proof leaves the infrastructure working.
