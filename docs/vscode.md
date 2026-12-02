@@ -22,13 +22,13 @@ PowerShell, once. If you have not downloaded the image yet, download it first
 and wait until the command returns to the prompt by itself (about 4 GB):
 
 ```powershell
-wslc pull ghcr.io/carlkcarlk/riscfree-starter:0.1.1
+wslc pull ghcr.io/carlkcarlk/riscfree-starter:0.1.2
 ```
 
 Then start the container:
 
 ```powershell
-wslc run -d --name riscfree-starter -v riscfree-starter:/workspace -v riscfree-starter-home:/home/ubuntu -w /workspace/riscfree-starter ghcr.io/carlkcarlk/riscfree-starter:0.1.1 sleep infinity
+wslc run -d --name riscfree-starter -v riscfree-starter:/workspace -v riscfree-starter-home:/home/ubuntu -w /workspace/riscfree-starter ghcr.io/carlkcarlk/riscfree-starter:0.1.2 sleep infinity
 ```
 
 This starts a container named `riscfree-starter` in the background and
@@ -58,14 +58,19 @@ choose **File → New Window**):
 The first time, VS Code installs its server in the container, which takes a
 minute or two.
 
-### 4. Install the Lean and Rust extensions in the container
+### 4. Check the Lean and Rust extensions
 
-In the Extensions view (Ctrl+Shift+X), search for **Lean 4** (publisher
-`leanprover`) and for **rust-analyzer** (publisher `rust-lang`), and click
-**Install in Container** on each. (A button offering to update the Windows
-copy can be ignored.) Open `proof/Routines/Popcount128/Spec.lean` and hover
-over a name to see Lean's information; open `src/lib.rs` to see
-rust-analyzer's types.
+The starter asks for **Lean 4** (publisher `leanprover`) and
+**rust-analyzer** (publisher `rust-lang`) in two ways. The image's dev
+container metadata asks VS Code to install them in the container, and the
+checkout's `.vscode/extensions.json` recommends them. If a notification
+offers the recommended extensions, choose **Install**. If either extension is
+still missing under **Installed** in the Extensions view (Ctrl+Shift+X),
+search for it and click **Install in Container**. (A button offering to update the
+Windows copy can be ignored.) Thanks to the home volume, they stay installed.
+
+Open `proof/Routines/Popcount128/Spec.lean` and hover over a name to see
+Lean's information; open `src/lib.rs` to see rust-analyzer's types.
 
 ### 5. Verify
 
@@ -106,7 +111,7 @@ at the end. Use `just verify verbose` for the full terminal output.
   ```powershell
   wslc stop riscfree-starter
   wslc remove riscfree-starter
-  wslc pull ghcr.io/carlkcarlk/riscfree-starter:0.1.1
+  wslc pull ghcr.io/carlkcarlk/riscfree-starter:0.1.2
   ```
 
   and start a new container with step 1. Your files are in the volumes, so

@@ -46,16 +46,16 @@ just verify
 
 It takes a few minutes. Look for `verify: PASS` at the end. Each stage
 reports its result, and the final line gives the location of the full logs
-under `target/checks/logs/`. Run `just verify verbose` to see the full
-output in the terminal. See [docs/updating.md](docs/updating.md) to update
-later.
+under `target/checks/logs/`. Run `just verify verbose` to see the diagnostics
+in the terminal, including unrestricted axiom paths. See
+[docs/updating.md](docs/updating.md) to update later.
 
 If you already use Docker, this is all you need:
 
 ```bash
 git clone https://github.com/CarlKCarlK/riscfree-starter.git
 cd riscfree-starter
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/workspace" ghcr.io/carlkcarlk/riscfree-starter:0.1.1
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/workspace" ghcr.io/carlkcarlk/riscfree-starter:0.1.2
 ```
 
 **We recommend VS Code** with any of these: it gives you Lean's and Rust's
