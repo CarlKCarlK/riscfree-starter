@@ -2,7 +2,7 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.4"
 riscfree_version = "0.1.0"
-commit = "a0a17612c028f456f566a179c1d6aaa92e974fb5"
+commit = "ad6d26262101ec66e41344930d74722cafa1a544"
 dirty = false
 
 [files]
@@ -27,13 +27,14 @@ dirty = false
 "docs/proof-guide.md" = "b7ef674f0e6e64d405941e907bc43cc53698ec230994e0b869a27ec14dd76b5c"
 "docs/supported-instructions.md" = "be862f9d854f5a201b17ebfaec7fcc19545fe083ff4b651dcf2fd865a0045400"
 "docs/updating.md" = "f6e2151d281a9c37e982ac6e632e9eaaaebd21df73c7898714f76691eacc5a76"
-"docs/vscode.md" = "c186a08322876c8595815d2f14ba256296156e818a6b95505690c3e714c23b41"
+"docs/vscode.md" = "5adabb2fd3ef04d6c663b4415cf66df68281f8eeb463548c81780f2c038db28d"
 "docs/wsl-containers.md" = "3fde69986e6651b8090fce69f1c41ece3da7f9512b594057e019d4fb165fc88b"
 "infrastructure/build-support/rust_object.rs" = "e7801b14fa392cb4a229922730c6b9ff3161add9c7bd1ecbc97d830cc8d36953"
 "infrastructure/container/Dockerfile" = "ba00815f07415745e9fd8eace08b155d48185aa590fe8e222c0a82dc38ad6dfb"
-"infrastructure/container/acceptance.sh" = "657fa96937be4f2d4c79b8b6eccb0ac21a36448857e6aab66b5b5d4e6d95522f"
+"infrastructure/container/acceptance.sh" = "3fdd84a3e83d1a6971901241044a46dd60923f1a6954abdb9b057ab83403b54e"
 "infrastructure/container/prompt.sh" = "0210847696e69bee9a52b1330a89dec994e6974766cde1128469db98a36bd8ae"
 "infrastructure/container/riscfree-prepare" = "12be20f982ef3447cc41fe2270685c5dc25826f3da6abab8ab427e8fa6b90576"
+"infrastructure/container/wslc.sh" = "c53269b2b1b61031e98218f83ce1e2864401f2e1bdb3c26f4f64179fdf42a748"
 "infrastructure/emulator/.cargo/config.toml" = "9ee281cd3f35fc54148f7acf9124aa2a7bf81af24e9b91048e107d1d6876a3ba"
 "infrastructure/emulator/Cargo.lock" = "9d0091d94f0f49d50fc428733b1f1c081f8f929f55d1e9676883c55b38e2a00d"
 "infrastructure/emulator/Cargo.toml" = "c3d4c53cf0964687e5e85c739a99ecfc6939cf0dfe0509c1c2aeb9e6331fc416"
