@@ -6,9 +6,10 @@ import Riscfree.RV32.Witness
 # The premises of `popcount128`'s theorem can all hold
 
 The correctness clause of `Popcount128.Spec` is conditional. For every input
-this module constructs a concrete machine that satisfies `Premises` with
-space for up to 4096 stack bytes. The routine proof pairs correctness with
-coverage and applies the theorem to its witnesses.
+this module constructs a concrete call that is `Admissible` for the checked
+image with any stack of up to 4096 bytes. With no stack it is the certificate's
+coverage clause; with the reviewed budget it shows that
+`VerifiedCall.forBudget` applies.
 -/
 
 namespace Routines.Popcount128.Nonvacuity
@@ -16,7 +17,7 @@ namespace Routines.Popcount128.Nonvacuity
 open LeanRV32D LeanRV32D.Functions RV32IM
 open Riscfree.RV32 Riscfree.RV32.Witness
 
--- The four input words lie at `inputBase`, after the code at `codeBase`.
+-- The four input words lie at `inputBase`, after the code at the checked entry.
 def inputBase : BitVec 32 := 0x3000
 
 def stackTop : BitVec 32 := 0x5000
@@ -40,7 +41,7 @@ def arguments : List Assignment :=
    ⟨.x26, 0⟩, ⟨.x27, 0⟩, ⟨.x28, 0⟩, ⟨.x29, 0⟩, ⟨.x30, 0⟩, ⟨.x31, 0⟩]
 
 def witness (w0 w1 w2 w3 : BitVec 32) : Machine :=
-  machine instructions (data w0 w1 w2 w3) arguments
+  machine instructions (data w0 w1 w2 w3) arguments linkedImage.entry
 
 theorem argumentsValid : Valid arguments := by
   simp [Valid, arguments, systemKeys]
@@ -54,151 +55,168 @@ theorem registersStored (w0 w1 w2 w3 : BitVec 32) :
   · exact ⟨returnTo, readReg_succ.mp (systemRead _ _ argumentsValid (by decide)
       (by simp [reg_of_fin, system, Std.ExtDHashMap.get?_insert]))⟩
   · exact ⟨_, argumentRead (arguments.take 1) (arguments.drop 2) ⟨.x2, stackTop⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 2) (arguments.drop 3) ⟨.x3, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 3) (arguments.drop 4) ⟨.x4, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 4) (arguments.drop 5) ⟨.x5, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 5) (arguments.drop 6) ⟨.x6, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 6) (arguments.drop 7) ⟨.x7, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 7) (arguments.drop 8) ⟨.x8, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 8) (arguments.drop 9) ⟨.x9, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 0) (arguments.drop 1) ⟨.x10, inputBase⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 9) (arguments.drop 10) ⟨.x11, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 10) (arguments.drop 11) ⟨.x12, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 11) (arguments.drop 12) ⟨.x13, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 12) (arguments.drop 13) ⟨.x14, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 13) (arguments.drop 14) ⟨.x15, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 14) (arguments.drop 15) ⟨.x16, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 15) (arguments.drop 16) ⟨.x17, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 16) (arguments.drop 17) ⟨.x18, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 17) (arguments.drop 18) ⟨.x19, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 18) (arguments.drop 19) ⟨.x20, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 19) (arguments.drop 20) ⟨.x21, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 20) (arguments.drop 21) ⟨.x22, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 21) (arguments.drop 22) ⟨.x23, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 22) (arguments.drop 23) ⟨.x24, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 23) (arguments.drop 24) ⟨.x25, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 24) (arguments.drop 25) ⟨.x26, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 25) (arguments.drop 26) ⟨.x27, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 26) (arguments.drop 27) ⟨.x28, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 27) (arguments.drop 28) ⟨.x29, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 28) (arguments.drop 29) ⟨.x30, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
   · exact ⟨_, argumentRead (arguments.take 29) (arguments.drop 30) ⟨.x31, 0⟩
-      (by simp [arguments]) _ _⟩
+      (by simp [arguments]) _ _ linkedImage.entry⟩
 
-theorem satisfiable (stackBytes : Nat) (smallStack : stackBytes ≤ 0x1000)
+theorem callEntry (stackBytes : Nat) (smallStack : stackBytes ≤ 0x1000)
     (w0 w1 w2 w3 : BitVec 32) :
-    Premises program codeBase returnTo inputBase stackTop stackBytes
-      (memoryOf w0 w1 w2 w3) (witness w0 w1 w2 w3) where
-  entry := {
-    pc := pcRead _ _ argumentsValid
-    nextPC := nextPCRead _ _ argumentsValid
-    mode := mode _ _ argumentsValid
-    registers := registersStored w0 w1 w2 w3
-    loaded := by
-      intro loadedImage member
-      simp only [Program.images, program, List.map_nil, List.mem_singleton] at member
-      subst member
-      exact image _ _ argumentsValid (by decide)
-    disjoint := by simp [Program.Disjoint, Program.images, program]
-    resumeOutside := by
-      rintro ⟨textImage, member, inside⟩
-      simp only [Program.images, program, List.map_nil, List.mem_singleton] at member
-      subst member
-      have codeEnd : codeBase.toNat + 4 * instructions.length ≤ 0x2000 := by decide
-      have target : returnTo.toNat = 0x2000 := rfl
-      simp only [LinkedImage.contains] at inside
-      omega
-    sp := argumentRead (arguments.take 1) (arguments.drop 2) ⟨.x2, stackTop⟩
-      (by simp [arguments]) _ _
-    stackAligned := by decide
-    stackFits := by change stackBytes ≤ 0x5000; omega
-    stackAccessible := by
-      intro address width supported _ inside
-      refine ⟨[wholeSpaceRegion], wholeSpaceRegion,
-        systemRead _ _ argumentsValid (by decide) (by simp [system]), ?_, rfl, rfl⟩
-      have smallWidth : width ≤ 4 := by simp at supported; omega
-      have top : stackTop.toNat = 0x5000 := rfl
-      simp only [StackRange.below, StackRange.contains] at inside
-      exact wholeSpaceMatches address width smallWidth (by omega)
-    textOutsideStack := by
-      rintro address ⟨textImage, member, inCode⟩ inside
-      simp only [Program.images, program, List.map_nil, List.mem_singleton] at member
-      subst member
-      have codeEnd : codeBase.toNat + 4 * instructions.length ≤ 0x4000 := by decide
-      have top : stackTop.toNat = 0x5000 := rfl
-      simp only [LinkedImage.contains] at inCode
-      simp only [StackRange.below, StackRange.contains] at inside
-      omega }
-  nonnull := by decide
-  endRepresentable := by decide
-  inputOutsideStack := by
-    intro address member offset smallOffset inside
-    simp only [inputAddresses, List.mem_cons, List.not_mem_nil, or_false] at member
-    have top : stackTop.toNat = 0x5000 := rfl
-    have below : address.toNat ≤ 0x300c := by
-      rcases member with rfl | rfl | rfl | rfl <;> decide
-    simp only [StackRange.below, StackRange.contains] at inside
+    CallEntry program linkedImage.entry returnTo stackTop stackBytes (witness w0 w1 w2 w3) where
+  pc := pcRead _ _ argumentsValid
+  nextPC := nextPCRead _ _ argumentsValid
+  mode := mode _ _ argumentsValid
+  registers := registersStored w0 w1 w2 w3
+  loaded := by
+    intro loadedImage member
+    simp only [Program.images, program, List.map_nil, List.mem_singleton] at member
+    subst member
+    exact image _ _ argumentsValid (by decide)
+  disjoint := by simp [Program.Disjoint, Program.images, program]
+  resumeOutside := by
+    rintro ⟨textImage, member, inside⟩
+    simp only [Program.images, program, List.map_nil, List.mem_singleton] at member
+    subst member
+    change 0x80001bfc ≤ 0x2000 ∧ _ at inside
     omega
-  argument := argumentRead [] (arguments.drop 1) ⟨Register.x10, inputBase⟩ (by simp [arguments]) _ _
-  words := by
-    intro address member
-    simp only [inputAddresses, List.mem_cons, List.not_mem_nil, or_false] at member
-    rcases member with rfl | rfl | rfl | rfl
-    · rw [show memoryOf w0 w1 w2 w3 inputBase = w0 by simp [memoryOf]]
-      exact ramWord instructions (data w0 w1 w2 w3) argumentsValid inputBase w0
-        (by decide) (by decide) (by decide) (by simp [data, inputBase])
-    · rw [show memoryOf w0 w1 w2 w3 (inputBase + 4) = w1 by simp [memoryOf, inputBase]]
-      exact ramWord instructions (data w0 w1 w2 w3) argumentsValid (inputBase + 4) w1
-        (by decide) (by decide) (by decide) (by simp [data, inputBase])
-    · rw [show memoryOf w0 w1 w2 w3 (inputBase + 8) = w2 by simp [memoryOf, inputBase]]
-      exact ramWord instructions (data w0 w1 w2 w3) argumentsValid (inputBase + 8) w2
-        (by decide) (by decide) (by decide) (by simp [data, inputBase])
-    · rw [show memoryOf w0 w1 w2 w3 (inputBase + 12) = w3 by simp [memoryOf, inputBase]]
-      exact ramWord instructions (data w0 w1 w2 w3) argumentsValid (inputBase + 12) w3
-        (by decide) (by decide) (by decide) (by simp [data, inputBase])
-  multiply := ⟨misaValue,
+  sp := argumentRead (arguments.take 1) (arguments.drop 2) ⟨.x2, stackTop⟩
+    (by simp [arguments]) _ _ linkedImage.entry
+  stackAligned := by decide
+  stackFits := by change stackBytes ≤ 0x5000; omega
+  stackAccessible := by
+    intro address width supported _ inside
+    refine ⟨[wholeSpaceRegion], wholeSpaceRegion,
+      systemRead _ _ argumentsValid (by decide) (by simp [system]), ?_, rfl, rfl⟩
+    have smallWidth : width ≤ 4 := by simp at supported; omega
+    have top : stackTop.toNat = 0x5000 := rfl
+    simp only [StackRange.below, StackRange.contains] at inside
+    exact wholeSpaceMatches address width smallWidth (by omega)
+  textOutsideStack := by
+    rintro address ⟨textImage, member, inCode⟩ inside
+    simp only [Program.images, program, List.map_nil, List.mem_singleton] at member
+    subst member
+    change 0x80001bfc ≤ address ∧ _ at inCode
+    change 0 < 1 ∧ 0x5000 - stackBytes ≤ address ∧ address + 1 ≤ 0x5000 at inside
+    omega
+
+theorem argument (w0 w1 w2 w3 : BitVec 32) :
+    (witness w0 w1 w2 w3).regs.get? Register.x10 = some inputBase :=
+  argumentRead [] (arguments.drop 1) ⟨Register.x10, inputBase⟩ (by simp [arguments]) _ _ linkedImage.entry
+
+theorem words (w0 w1 w2 w3 : BitVec 32) :
+    InputWords (witness w0 w1 w2 w3) inputBase (memoryOf w0 w1 w2 w3) := by
+  intro address member
+  simp only [inputAddresses, List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl | rfl
+  · rw [show memoryOf w0 w1 w2 w3 inputBase = w0 by simp [memoryOf]]
+    exact ramWord instructions (data w0 w1 w2 w3) argumentsValid inputBase w0
+      (by decide) (by decide) (by decide) (by simp [data, inputBase])
+  · rw [show memoryOf w0 w1 w2 w3 (inputBase + 4) = w1 by simp [memoryOf, inputBase]]
+    exact ramWord instructions (data w0 w1 w2 w3) argumentsValid (inputBase + 4) w1
+      (by decide) (by decide) (by decide) (by simp [data, inputBase])
+  · rw [show memoryOf w0 w1 w2 w3 (inputBase + 8) = w2 by simp [memoryOf, inputBase]]
+    exact ramWord instructions (data w0 w1 w2 w3) argumentsValid (inputBase + 8) w2
+      (by decide) (by decide) (by decide) (by simp [data, inputBase])
+  · rw [show memoryOf w0 w1 w2 w3 (inputBase + 12) = w3 by simp [memoryOf, inputBase]]
+    exact ramWord instructions (data w0 w1 w2 w3) argumentsValid (inputBase + 12) w3
+      (by decide) (by decide) (by decide) (by simp [data, inputBase])
+theorem multiply (w0 w1 w2 w3 : BitVec 32) :
+    ∃ misa, Sail.readReg Register.misa (witness w0 w1 w2 w3) = .ok misa (witness w0 w1 w2 w3) ∧
+      _get_Misa_M misa = 1#1 :=
+  ⟨misaValue,
     systemRead instructions (data w0 w1 w2 w3) argumentsValid (by decide)
       (by simp [system, Std.ExtDHashMap.get?_insert]),
     by decide⟩
 
 -- Split an arbitrary 128-bit value into the words at the four input addresses.
-theorem coversEveryInput (stackBytes : Nat) (smallStack : stackBytes ≤ 0x1000) :
-    Coverage program stackBytes := by
-  refine ⟨codeBase, returnTo, inputBase, stackTop, fun bits => ?_⟩
+-- The stack `[0x5000 - stackBytes, 0x5000)` lies above the input words and
+-- below every reserved load range of the image.
+theorem admissible (stackBytes : Nat) (smallStack : stackBytes ≤ 0x1000) (bits : BitVec 128) :
+    ∃ args resume sp machine, Admissible Spec linkedImage stackBytes args bits resume sp machine := by
   let word0 := bits.extractLsb' 0 32
   let word1 := bits.extractLsb' 32 32
   let word2 := bits.extractLsb' 64 32
   let word3 := bits.extractLsb' 96 32
-  refine ⟨_, _, satisfiable stackBytes smallStack word0 word1 word2 word3, ?_⟩
+  let args : Arguments := ⟨inputBase, memoryOf word0 word1 word2 word3⟩
+  have top : stackTop.toNat = 0x5000 := rfl
+  refine ⟨args, returnTo, stackTop, witness word0 word1 word2 word3,
+    trivial, ⟨argument word0 word1 word2 word3, words word0 word1 word2 word3,
+      show inputBase ≠ 0 by decide, show inputBase.toNat + 16 < 2 ^ 32 by decide, ?_⟩,
+    ⟨callEntry stackBytes smallStack word0 word1 word2 word3, multiply word0 word1 word2 word3,
+      ?_, ?_, ?_⟩⟩
+  rotate_left
+  · simp [linkedImage]
+  · intro reserved member
+    simp only [linkedImage, List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl <;> simp only [ByteRange.disjoint, top] <;> omega
+  · intro region member
+    simp only [Spec, callerRegions, List.mem_map] at member
+    rcases member with ⟨address, member, rfl⟩
+    change address ∈ inputAddresses inputBase at member
+    simp only [inputAddresses, List.mem_cons, List.not_mem_nil, or_false] at member
+    have below : address.toNat ≤ 0x300c := by
+      rcases member with rfl | rfl | rfl | rfl <;> decide
+    refine ⟨?_, ?_, fun impossible => Bool.noConfusion impossible⟩
+    · change address.toNat + 4 ≤ 2 ^ 32
+      omega
+    · simp only [ByteRange.disjoint, top]
+      omega
+  change inputBits (memoryOf word0 word1 word2 word3) inputBase = bits
   have address1 : inputBase + 4 ≠ inputBase := by decide
   have address2 : inputBase + 8 ≠ inputBase ∧ inputBase + 8 ≠ inputBase + 4 := by decide
   have address3 : inputBase + 12 ≠ inputBase ∧ inputBase + 12 ≠ inputBase + 4 ∧
@@ -209,5 +227,8 @@ theorem coversEveryInput (stackBytes : Nat) (smallStack : stackBytes ≤ 0x1000)
     BitVec.extractLsb'_append_extractLsb'_eq_extractLsb' (by decide : 64 = 32 + 32),
     BitVec.extractLsb'_append_extractLsb'_eq_extractLsb' (by decide : 32 = 0 + 32)]
   simp
+
+theorem coversEveryInput : CoversDomain Spec linkedImage 0 :=
+  fun bits _ => admissible 0 (by decide) bits
 
 end Routines.Popcount128.Nonvacuity

@@ -43,22 +43,21 @@ draft-table symbol:
     python3 infrastructure/scripts/lean_table.py "{{llvm_objdump}}" "${paths[0]}" "{{symbol}}"
 
 # Print the behavior and the coverage obligation before review.
-[doc("Print a behavioral statement and its input coverage for review")]
+# Prints every riscfree definition and structure that the approval digest
+# covers: the specification's module first, then the shared machine contract.
+# The Sail model and Lean's library are digested but not printed.
+[doc("Print a behavioral statement and the shared definitions it is approved with")]
 statement name:
     #!/usr/bin/env bash
     set -euo pipefail
     statement="{{name}}"
+    [[ "$statement" =~ ^Routines(\.[A-Za-z_][A-Za-z0-9_]*)+\.Spec$ ]]
     lake build "$statement"
-    namespace=${statement%.*}
     {
-        printf 'import %s\nset_option pp.fieldNotation false\n' "$statement"
-        printf '#print %s\n' "$statement" "$namespace.Correct" "$namespace.Coverage" \
-            "$namespace.Premises" "$namespace.ReturnsIn" \
-            Riscfree.RV32.WithinStackBudget Riscfree.RV32.CallEntry Riscfree.RV32.CallResult \
-            Riscfree.RV32.LinkedTrace Riscfree.RV32.StepAccess Riscfree.RV32.StackRange.spWithin \
-            Riscfree.RV32.Program.images Riscfree.RV32.Program.Disjoint Riscfree.RV32.Program.text \
-            Riscfree.RV32.StackAccessible Riscfree.RV32.StackRange.below Riscfree.RV32.RegisterFrame
-    } | lake env lean --stdin
+        printf 'import %s\n' "$statement"
+        cat infrastructure/scripts/StatementDigest.lean
+        printf 'set_option pp.fieldNotation false\nrun_cmd StatementDigest.printReview "%s".toName\n' "$statement"
+    } | lake env lean -DwarningAsError=true --stdin
 
 [doc("Compute the approval digest without writing an approval")]
 statement-digest symbol name:

@@ -9,13 +9,13 @@ For each registered routine, Lean's kernel checks a theorem that the routine's
 linked instruction words, run on the pinned Sail RISC-V model, meet a
 statement a person reviewed and approved. `just prove` also checks that:
 
-- the executable holds exactly those words, and every control transfer
-  resolves;
-- the behavioral specification, which includes input coverage, still has the approved
+- the ELF maps the exact code and constant bytes at their checked addresses,
+  and every control transfer resolves;
+- the behavioral specification and the shared machine contract have the approved
   digest for this symbol (`proof/Routines/approved-statements.txt`);
-- the correctness and decoding theorems name the exact registered table;
-- the proof realizes every input under the same stack bound it uses for
-  correctness, and a nonvacuity theorem applies correctness to witness machines;
+- the correctness and decoding theorems use the exact registered image;
+- the certificate realizes every admitted input under the same stack bound
+  and entry predicate it uses for correctness;
 - no source uses `sorry`, new axioms, or tactics that trust compiled code,
   and every declaration uses only Lean's three standard axioms and the Sail
   model's reviewed extern stubs. A separate audit follows the execution paths
@@ -59,7 +59,7 @@ From strongest convenience to strongest independence:
    With the GitHub CLI:
 
    ```bash
-   gh attestation verify oci://ghcr.io/carlkcarlk/riscfree-starter:0.1.2 --owner CarlKCarlK
+   gh attestation verify oci://ghcr.io/carlkcarlk/riscfree-starter:0.1.3 --owner CarlKCarlK
    ```
 
 2. **Kernel replay.** `just kernel-check` replays every declaration of every
@@ -91,9 +91,10 @@ dependency pins.
 `just statement-digest SYMBOL Routines.<Name>.Spec` computes the same
 digest for review.
 
-The linked program is an argument of the reviewed specification. Replacing
-an implementation requires matching tables, Sail decoding for every image,
-and a proof of correctness and coverage for its chosen stack size. The existing approval
+The checked ELF image and the reviewed behavior are separate inputs to the
+certificate. Replacing an implementation requires matching tables, Sail
+decoding and a proof of correctness and coverage at its chosen stack size.
+The existing approval
 applies when the specification and its dependencies have the same digest.
 Changes to shared definitions or the dependency pins require renewed approval.
 
@@ -108,26 +109,65 @@ build in a trusted checkout. Someone with write access to both the workspace
 and its checks can replace those inputs. Keep the approval record under
 human review and compare it to the trusted Git revision during verification.
 
-`CallResult` requires a positive, finite trace ending at the caller address.
-Each retired instruction fetches and decodes a word from one of the linked
-program images. For `popcount128`, each data load is within the stack and
-input bytes, and each store is within the stack. The trace checks every
-access across the full byte range, including stores that leave the bytes
-unchanged. The input and program text lie outside the stack, so the proof
-preserves both. The stack pointer stays within the proven stack range
-throughout the call, including helper calls. The routine restores the stack
-pointer and all registers outside the specified call-clobbered set at return.
+`VerifiedCall` ties human-approved behavior to one checked fixed-address
+image and a proven stack bound. Lean checks an inhabited abstract input
+domain and a witness for every value in that domain under the same entry
+predicate used in the universal correctness theorem. The executable does
+not define the abstract result or restrict the caller's placement.
 
-The caller must own the bytes it grants as stack. The model checks stack
-permissions and separation from the verified program and input. It has no
-allocation inventory for caller code, globals, or device memory. The trace
-ends when control reaches the return address, before the next instruction
-fetch, so the caller is responsible for a valid continuation.
+`CallResult` requires a positive, finite trace ending at the caller address
+with the specified registers preserved. Each retired instruction fetches and
+decodes a word from a checked image. Each access needs the width and byte
+range authorized by the shared policy and must succeed in Sail. This checks
+stores that leave the bytes unchanged and those a later store undoes.
+For `popcount128`, the caller grants read-only input, the image may grant
+reads from its dedicated constant pool, and only the stack is writable.
 
-The contract checks stack alignment at entry and bounds stack depth
-throughout execution. The level-0 regression proof also checks the child
-entry alignment it uses. Continuous stack alignment, a minimum stack bound,
-and a bound on program size are outside the contract. Each declared helper
-image adds placement requirements. Coverage certifies every input value
-at one layout, and correctness applies to every layout satisfying the
-stated premises.
+ELF program headers determine the reserved physical load ranges, including
+zero-filled data. Stack and mutable argument regions must be disjoint from
+these ranges. The ELF check compares the exact instruction and constant
+bytes and their absolute addresses to the file-backed load mappings.
+Sail still checks actual memory permissions. The model assumes the stated
+loader and machine mode, exclusive control of granted memory during the
+call, and a valid caller continuation after return.
+
+### Image-owned and other memory
+
+The contract sorts memory into three kinds.
+
+- **Image-owned memory** is every byte of every ELF load range: code,
+  constants, initialized data, zero-filled data and the statics in them.
+  `MachineEntry.stackOwned` requires the stack to be disjoint from all of
+  it, and `callerOwned` requires every writable caller region to be disjoint
+  from it. A routine may fetch its own code and read its own constant pool,
+  but it can never be authorized to store to image-owned memory, because
+  no admissible call makes such an address stack or writable. This is what
+  stops a routine from writing a global, such as a canary, that happens to
+  lie inside a large stack region.
+- **Caller-granted memory** is the regions the specification lists, with the
+  read and write permissions it states. A read-only region may lie in
+  image-owned memory, for example a caller's pointer to a static constant.
+- **Other memory** is everything else: RAM outside the image, the caller's
+  frames at and above the stack pointer, and device registers. The only
+  part a routine may use is the stack the caller supplies below the stack
+  pointer; the rest is never authorized. A proof must
+  hold for every admissible stack placement, so it cannot treat a fixed
+  address outside the image as stack unless every admissible stack
+  contains it. `maxStackBudget` and `noCommonStackAddress` rule that out
+  when no address range is reserved. With reserved load ranges, the same
+  argument needs those ranges to miss the lowest and the highest stack
+  placements that `noCommonStackAddress` uses. The starter's linker script
+  confines them to the 16 MiB of RAM at `0x80000000`, which misses both
+  for every budget up to `maxStackBudget` minus 16 MiB (`popcount128`'s
+  budget is 64 bytes). No kernel-checked lemma restates
+  `noCommonStackAddress` with reserved ranges.
+
+The initial stack pointer is 16-byte aligned and remains within the
+proven byte budget across all steps, including helper calls.
+`VerifiedCall.forBudget` gives every caller that supplies the reviewed
+budget the same guarantee as one that supplies only the proven requirement,
+with stores confined to the smaller stack. Each helper's
+actual instructions and control transfers are included in the trace.
+Machine-specific concurrency, interrupts, MMIO and dynamic relocation
+require additional models. A fixed-image certificate applies at the
+checked addresses. Relinking requires checking the resulting image again.
