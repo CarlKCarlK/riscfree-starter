@@ -2,7 +2,7 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.4"
 riscfree_version = "0.1.0"
-commit = "ad6d26262101ec66e41344930d74722cafa1a544"
+commit = "1a42fe314f572ff1122c98a9f9e4cc341f6cf7ab"
 dirty = false
 
 [files]
@@ -12,7 +12,7 @@ dirty = false
 ".github/workflows/verify.yml" = "3a6c813bdfee6f8d00fc8cb96a29fae266b76c7a13cf439c6acd0d0bc8b50e15"
 ".gitignore" = "38cba4db8becc19496b1159ab46160895cb3bead0da0880f6369f301522afbad"
 ".vscode/extensions.json" = "bdbd978e265c975c8c4a0f5b21fe6c2ecaab53c768551ecf663910ff0fbb6cbf"
-"AGENTS.md" = "37476b547bb587880c0f8861f903a3b6847d9d407bd2998bdfd6956d9f42ae10"
+"AGENTS.md" = "517e77b55a6515555b5b93dedba825937c188d9650be9d3f5a6bccc1b81d6230"
 "Cargo.lock" = "517db5f69f338d96fd0470624f490c7878fc7e350371ca95b664fde58c2f9a79"
 "Cargo.toml" = "5045eb2f5d736e5977ec920ba01cf525ba14cd0103b43550ddfe7db2e718ec1e"
 "LICENSE-APACHE" = "9043cdf0512d35e92e2a2f00a65db98b8d59557f40f3d7fafd49c187bb5917de"
