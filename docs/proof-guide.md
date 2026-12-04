@@ -87,11 +87,46 @@ requirements, and `WordAt` for the stored bytes. `LinkedTrace.frame` derives
 preservation outside the authorized write regions. An unchanged memory value alone cannot
 establish that the instruction had no write.
 
-`just statement Routines.<Name>.Spec` prints, for review, the specification
-and every riscfree definition the approval digest covers, such as
-`MachineEntry`, `CallResult`, `MachineMode` and `CodeImage`. The Sail model
-and Lean's library are digested but not printed. The reviewer runs `just approve-statement <symbol> Routines.<Name>.Spec`
-to record the digest described in [Assurance](assurance.md#the-statement-approval).
+From the starter root, review and approve an existing routine with these
+commands.
+
+```sh
+just review-statement popcount128
+just approve-statement popcount128
+```
+
+The first command compares your working files with the copies saved at
+approval time. It shows changes to the routine specification, shared RISC-V
+contract sources, and Lean dependency pins, including edits you have yet to
+commit. If there is no saved snapshot, as with older approvals, it prints
+the complete current specification and shared definitions. It also prints
+them if the digest changed and the source diff is empty.
+
+Start with the Rust function's intended behavior. For `popcount128`, check
+that the domain accepts every 128-bit value, the argument points to four
+read-only words, the returned count covers all four words, and the stack
+budget is 64 bytes. In the shared contract, look at what the caller must
+provide (`MachineEntry`) and what a successful call guarantees
+(`CallResult`), especially the return, preserved registers, and permitted
+memory accesses.
+
+For a new specification or while its proof prevents the registry from
+building, pass the file explicitly.
+
+```sh
+just review-statement popcount128 proof/Routines/Popcount128/Spec.lean
+just statement proof/Routines/Popcount128/Spec.lean
+just approve-statement popcount128 proof/Routines/Popcount128/Spec.lean
+```
+
+Each of these explicit forms also accepts `Routines.Popcount128.Spec` in
+place of the file path. `just statement` prints the full review display
+on demand. The approval command prints that display and asks the reviewer
+to type the Rust symbol. It saves the exact working sources in
+`proof/Routines/approval-snapshots/`, including any uncommitted edits.
+Commit the snapshot with `proof/Routines/approved-statements.txt` so other
+reviewers can use the same baseline. See [statement approval](assurance.md#the-statement-approval)
+for what the digest covers.
 
 ## `<Name>.lean`: the proof
 
@@ -233,6 +268,108 @@ Run `just check-counterexamples`. It checks every registered certificate,
 the approvals, the linked ELF, and the axiom audits, and succeeds when at
 least one refutation passes. `just prove` and `just verify` report proven
 incorrectness and fail after those checks pass.
+
+## Address arithmetic and layout
+
+Use [`Riscfree.RV32.Address`](../proof/Riscfree/RV32/Address.lean) when a
+bitvector calculation represents an address in a natural-number layout.
+Start with the bound from the buffer, stack, or memory premise.
+
+- `Address.addOffsetToNat` converts a base plus a natural byte offset when
+  the sum is strictly below the address limit.
+- `Address.indexedOffsetToNat` derives that bound from the array extent, a
+  valid index, and an offset inside the slot. `Address.slotEnd_le` and
+  `Address.offset_lt` let you compose the bounds in separate steps.
+- `Address.frameOffsetToNat` handles a bounded subtraction from the stack
+  pointer followed by an offset. If the instruction uses addition of a
+  two's-complement constant, rewrite it to subtraction first.
+- Address representability and access permission are separate. An array's
+  one-past-end address may equal `2 ^ 32`. A stack frame's upper endpoint
+  can be an admissible stack pointer. For a load or store, also prove
+  alignment, the full access width, and the appropriate permission.
+
+These examples use the same imports as the layout and call proofs:
+
+```lean
+import Riscfree.RV32.Address
+import Riscfree.RV32.CallContract
+
+open Riscfree.RV32
+
+example (base : BitVec 32) {count index : Nat}
+    (fits : base.toNat + 8 * count ≤ 2 ^ 32) (inBounds : index < count) :
+    (base + BitVec.ofNat 32 (8 * index + 4)).toNat = base.toNat + 8 * index + 4 :=
+  Address.indexedOffsetToNat fits inBounds (by decide)
+
+example (sp : BitVec 32) (fits : 16 ≤ sp.toNat) :
+    (sp + 0xfffffff0#32 + 12#32).toNat = sp.toNat - 16 + 12 := by
+  have lowered : sp + 0xfffffff0#32 = sp - 16#32 := by
+    rw [BitVec.sub_eq_add_neg]
+    rfl
+  rw [lowered]
+  exact Address.frameOffsetToNat fits (by decide)
+```
+
+### Arithmetic side conditions
+
+Expose the relevant definition with `simp only` or `rw`, then try
+`omega` on the resulting natural-number inequalities. Name the facts
+you need from structures. For example, bring `header.fits` into scope
+explicitly if the arithmetic needs the header's extent.
+
+```lean
+example (range : StackRange) {address : Nat}
+    (low : range.low ≤ address) (high : address + 4 ≤ range.high) :
+    range.contains (address + 1) 2 := by
+  simp only [StackRange.contains]
+  omega
+```
+
+For a closed decidable proposition, use `decide`. In a counterexample
+proof, combine it with the layout lemma that identifies the violated
+bound:
+
+```lean
+example : ¬ (StackRange.below 0x5000 64).contains 0 4 :=
+  StackRange.notContainsOfBelow (by decide)
+```
+
+### Discover a `grind` proof and record its dependencies
+
+The pinned Lean provides `lia`, the standalone linear integer
+arithmetic solver used by `grind`. Try it on exposed linear arithmetic.
+Use `grind` when the goal also needs to combine equalities, propositions,
+or instantiated lemmas. Supply the relevant definitions and facts by name.
+
+Use `grind?` to see which lemmas a successful run used. For example:
+
+```lean
+example {range : ByteRange} {sp : BitVec 32} {small large : Nat}
+    (le : small ≤ large) (fits : large ≤ sp.toNat)
+    (apart : range.disjoint ⟨sp.toNat - large, large⟩) :
+    range.disjoint ⟨sp.toNat - small, small⟩ := by
+  grind? [ByteRange.disjoint]
+```
+
+On the pin this yields an explicit proof:
+
+```lean
+example {range : ByteRange} {sp : BitVec 32} {small large : Nat}
+    (le : small ≤ large) (fits : large ≤ sp.toNat)
+    (apart : range.disjoint ⟨sp.toNat - large, large⟩) :
+    range.disjoint ⟨sp.toNat - small, small⟩ := by
+  grind only [ByteRange.disjoint]
+```
+
+In routine proofs, a named result such as `ByteRange.disjointBelow le
+fits apart` states the intent directly. When keeping an automation proof,
+prefer the named lemma list if a suggestion also includes case anchors.
+`grind only` limits the E-matching theorem set. The tactic still depends
+on its normalization and solvers, and the explicit lemmas must keep their
+statements. Use `simp only` for a similar reason when unfolding layout
+definitions. Prefer local lemma lists over global `[simp]` or `[grind]`
+registrations added to solve one proof. Rebuild the explicit proof and
+run kernel replay before relying on it.
 
 ## Pitfalls
 
