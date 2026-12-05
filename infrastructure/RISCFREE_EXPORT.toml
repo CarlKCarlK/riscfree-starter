@@ -2,7 +2,7 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.9"
 riscfree_version = "0.1.0"
-commit = "c215e4443cf9ae54d2c8ee04234103ed04bc5cb8"
+commit = "54e78dda02f6a38b17f8d0dc3359e0859aa8f4a8"
 dirty = false
 
 [files]
@@ -45,7 +45,7 @@ dirty = false
 "infrastructure/emulator/link.x" = "6c57fb00a397da044af0dadb93f4a21db7113d63776d123ba9f04f2efbd1ac56"
 "infrastructure/emulator/src/main.rs" = "41402ed7aa65d03453e678d37360f66cbfd31fa1648420dd52b65c4c75c82af1"
 "infrastructure/emulator/src/runtime.rs" = "87791f3bf5eff4ac9fe9cae6861b0ac5a3b66b72e2f324b1b9161f6d5608e463"
-"infrastructure/experiments.json" = "546a16b86eb224588d00edfda4e2e4132b0b76bc22f77e1765b9957be5c4cf80"
+"infrastructure/experiments.json" = "5723319eb7ccbb770ebedbc1d0c5d603b051f4394c329db1c92cf5b87b550d81"
 "infrastructure/scripts/AxiomAudit.lean" = "4797c48e34dd2ca52c595c064f6084878190d3e14a3add702f971d30eb8c8862"
 "infrastructure/scripts/AxiomPaths.lean" = "cd07cf52041ad6231758962a0e8747fe37b47dac36d6fd9e022f26dd7f342559"
 "infrastructure/scripts/KernelCheck.lean" = "8d13b0509ecccf0aba4400e225420b6d85d464c083b59453cae3cf01876594fb"

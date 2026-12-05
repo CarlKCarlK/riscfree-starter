@@ -3,17 +3,32 @@
   "release_assets": "https://github.com/CarlKCarlK/riscfree-starter/releases/download/v0.1.9/",
   "experiments": [
     {
+      "name": "bounded-vec",
+      "title": "Generic BoundedVec construction and insertion",
+      "description": "Verify linked RISC-V code for constructing and inserting into a bounded vector of u32 or Pair, including the approved intentional-trap behavior.",
+      "variants": {
+        "proof-free": {
+          "bundle": "bounded-vec-proof-free-0.1.9.bundle",
+          "commit": "a98241897d8da8c09257095c058a74b85e39184b"
+        },
+        "solved": {
+          "bundle": "bounded-vec-solved-0.1.9.bundle",
+          "commit": "0b6b42610b979816f984c4d7073ad764cb3eb8db"
+        }
+      }
+    },
+    {
       "name": "popcount",
       "title": "popcount128 from scratch",
       "description": "The starter's popcount128 with its approved specification: prove the linked machine code correct or construct a counterexample certificate.",
       "variants": {
         "proof-free": {
           "bundle": "popcount-proof-free-0.1.9.bundle",
-          "commit": "ddf431c4eed74c2604945e179d81cb57371ca7f6"
+          "commit": "b741b02daeb93cf815a8aeb9c858ead02a54bd3c"
         },
         "solved": {
           "bundle": "popcount-solved-0.1.9.bundle",
-          "commit": "af799c888980b48a64aa454dde5a742b0d0f3f5a"
+          "commit": "9499e5dafd4a36ed3e8923bfe8283ddcfcf8ec53"
         }
       }
     },
@@ -24,11 +39,11 @@
       "variants": {
         "proof-free": {
           "bundle": "popcount-four-222-proof-free-0.1.9.bundle",
-          "commit": "0a9ac177fc6becfbddbf956dd0bbe71dcb648f95"
+          "commit": "41c643c708f57bf89b30581506c96a5470822b4c"
         },
         "solved": {
           "bundle": "popcount-four-222-solved-0.1.9.bundle",
-          "commit": "1c545ca793ceb15ce5db86eb0ca04483a26a01f5"
+          "commit": "33aa463aafb91d3bbe32192f9b695d8f2a789c3a"
         }
       }
     },
@@ -39,11 +54,11 @@
       "variants": {
         "proof-free": {
           "bundle": "popcount-recursive-4128-proof-free-0.1.9.bundle",
-          "commit": "36d495c86b89860a14bd820a57f9c5f148fa52f3"
+          "commit": "2d06799952725146e16c9cc1fa0f369f273b479b"
         },
         "solved": {
           "bundle": "popcount-recursive-4128-solved-0.1.9.bundle",
-          "commit": "1fe0d77b180c68a18a18242d1aa480445a5fb038"
+          "commit": "41243ceef5cd827b59cd888aea94ce206a515d6b"
         }
       }
     },
@@ -54,11 +69,11 @@
       "variants": {
         "proof-free": {
           "bundle": "popcount-recursive-64-proof-free-0.1.9.bundle",
-          "commit": "799bba4cb30826f59ec809674ddf8298a55976c1"
+          "commit": "f1e34f2c7185ab03b4eeb7952722bfe049e6d2e7"
         },
         "solved": {
           "bundle": "popcount-recursive-64-solved-0.1.9.bundle",
-          "commit": "1de3573fd81a914e4252877737dc23e458bf1351"
+          "commit": "ad4a2561f609033529f1dc8790bb2262dedc5782"
         }
       }
     }
