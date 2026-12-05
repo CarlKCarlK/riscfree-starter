@@ -55,7 +55,7 @@ If you already use Docker, this is all you need:
 ```bash
 git clone https://github.com/CarlKCarlK/riscfree-starter.git
 cd riscfree-starter
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/workspace" ghcr.io/carlkcarlk/riscfree-starter:0.1.8
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/workspace" ghcr.io/carlkcarlk/riscfree-starter:0.1.9
 ```
 
 **We recommend VS Code** with any of these: it gives you Lean's and Rust's
@@ -97,6 +97,20 @@ of the specification and stops for you to review and approve it with
 `just approve-statement`, then writes the proof until `just verify` passes.
 An implementation change can reuse the same approval.
 `git restore proof` brings back the original.
+
+## Other experiments
+
+Each release also publishes experiments: other routines with approved
+specifications, each with a proof-free and a solved variant in its own Git
+repository.
+
+```bash
+just experiment                  # list them
+just experiment popcount         # a proof-free popcount128 workspace in ../popcount
+```
+
+See [docs/experiments.md](docs/experiments.md), including how to keep an
+independent attempt away from existing proofs.
 
 ## Start each experiment from the same baseline
 
@@ -158,6 +172,7 @@ agent learned earlier does not carry over.
 | `just statement NAME_OR_PATH` | Print the specification and shared contract for review |
 | `just approve-statement popcount128` | Reviewers only: approve behavior and input coverage |
 | `just reset-proof popcount128` | Remove a routine's proof, to rebuild it |
+| `just experiment [name [solved]]` | List experiments, or create a separate experiment checkout |
 | `just reset-experiment [discard]` | You only: archive (or discard) this experiment and restore the baseline |
 | `just mark-baseline` | You only: verify this clean commit and make it the baseline |
 | `just kernel-check` | Replay every proof through Lean's kernel |
