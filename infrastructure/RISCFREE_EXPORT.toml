@@ -2,7 +2,7 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.9"
 riscfree_version = "0.1.0"
-commit = "417101338e7a467f27a73d5e1b2549826c9da9c3"
+commit = "8bd36298d61a2336b78fd11be5a1a4bd42053494"
 dirty = false
 
 [files]
@@ -23,7 +23,7 @@ dirty = false
 "docs/codespaces.md" = "98a2afbd62ad0313d61729fca74ecd223455dbdadfcc7e99729d228ef435c0b4"
 "docs/container.md" = "4dbe8ceb5519740771ed0184a2c434bcd41f38a4179cc83a3d6132f6a29c6156"
 "docs/docker.md" = "8c68c4d0fe4d8156556da0ce1226534dccab34d1e2510f04cefead77b520a51f"
-"docs/experiments.md" = "ee937ae9d6ebd06ed9d557950cd5764e138fa6cf4bd96c64d9a92eab80e54f94"
+"docs/experiments.md" = "2f54f2f90512309cacf8af3cd01aae8a4f3983cf7e2e5d05c3dc5f6b5ebb700e"
 "docs/native-install.md" = "3e58fb80ca910a8740c7b18c34072a449688168519087df15afadac33229a8b7"
 "docs/proof-guide.md" = "4b3fd55302600afd61c87969bfc89165fbc57e8407449fff2a274fd9dfd08951"
 "docs/supported-instructions.md" = "be862f9d854f5a201b17ebfaec7fcc19545fe083ff4b651dcf2fd865a0045400"
@@ -45,7 +45,8 @@ dirty = false
 "infrastructure/emulator/link.x" = "6c57fb00a397da044af0dadb93f4a21db7113d63776d123ba9f04f2efbd1ac56"
 "infrastructure/emulator/src/main.rs" = "41402ed7aa65d03453e678d37360f66cbfd31fa1648420dd52b65c4c75c82af1"
 "infrastructure/emulator/src/runtime.rs" = "87791f3bf5eff4ac9fe9cae6861b0ac5a3b66b72e2f324b1b9161f6d5608e463"
-"infrastructure/experiments.json" = "bd529b7f7ccba6cabb08ebfb1be24528000de4e9af9a595aa4649144a7093099"
+"infrastructure/examples/boundedvec.patch" = "ae3f9f7b523d1462b80ea392cceaf02946479dba5d31ce174ce09f66cb806815"
+"infrastructure/experiments.json" = "4eefeda540c92d8caf9fa210fb0f347497cacb70ce8a7b9e97e4a4dbf1e548f4"
 "infrastructure/scripts/AxiomAudit.lean" = "4797c48e34dd2ca52c595c064f6084878190d3e14a3add702f971d30eb8c8862"
 "infrastructure/scripts/AxiomPaths.lean" = "cd07cf52041ad6231758962a0e8747fe37b47dac36d6fd9e022f26dd7f342559"
 "infrastructure/scripts/KernelCheck.lean" = "8d13b0509ecccf0aba4400e225420b6d85d464c083b59453cae3cf01876594fb"
@@ -65,7 +66,7 @@ dirty = false
 "infrastructure/scripts/select_experiment.py" = "e721087e03bbf45d3f6d62ab21983fd1b4794dc3d80b7c64d809d51fab4b7203"
 "infrastructure/scripts/verify_starter.sh" = "7bd4cf9523faeaaf502e3f1820894044af5f1e8ff1802f61cbaffcecea81248b"
 "infrastructure/verify.just" = "2ce3b8dcaa229d5de9021804fbd28eff7cfeba21c2fc440ffcfcb9a459fb5954"
-"justfile" = "2c4aaf5561cc4b61e04507bb6f07a5b66e2ec22ef8ea9cda9bfbee3f37913ec5"
+"justfile" = "3e149b44e33460c31662c1b80cab1b5a3217248ebf31d3fa5693b6a24b632f82"
 "lake-manifest.json" = "7d534fcf55fdaf7385daa212260f5a84881e7adec174488d70f1ba0ed32e733e"
 "lakefile.toml" = "d93f365f53904584ca38ee6e3b98a7506350cf5e26bedfd41a0721ff1f4034db"
 "lean-toolchain" = "1a587706fb657f9bc937dd1826920e9e68e34d04505c31524357b4ae3c80d407"
