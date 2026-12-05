@@ -2,7 +2,7 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.9"
 riscfree_version = "0.1.0"
-commit = "54e78dda02f6a38b17f8d0dc3359e0859aa8f4a8"
+commit = "417101338e7a467f27a73d5e1b2549826c9da9c3"
 dirty = false
 
 [files]
@@ -34,9 +34,9 @@ dirty = false
 "docs/wsl-containers.md" = "8990e4a17380c11e57bb913294ab9d6f8f68d612f96593f05c5b06e906d4732a"
 "infrastructure/build-support/rust_object.rs" = "e7801b14fa392cb4a229922730c6b9ff3161add9c7bd1ecbc97d830cc8d36953"
 "infrastructure/container/Dockerfile" = "77022e7ee76847ae26cbfe8567cdcb27489a2cb4db97687b19264e626f366179"
-"infrastructure/container/acceptance.sh" = "cb00645f64ab2a6cbbe2423104d6db86f3994dd528e2cb455feac2bef6164a55"
+"infrastructure/container/acceptance.sh" = "7cb87f2921c70545c65bd21c669948b837d74f8d0d6198d105d61ca153c2e4d2"
 "infrastructure/container/prompt.sh" = "0210847696e69bee9a52b1330a89dec994e6974766cde1128469db98a36bd8ae"
-"infrastructure/container/riscfree-prepare" = "e327531130e80e6e9b2306e97cdb674153bc58de4d437876590cbf049790ad00"
+"infrastructure/container/riscfree-prepare" = "7c48d5f3f303e56cb30357c45cc236b46644c10cd2eea18ed22044211a720907"
 "infrastructure/container/wslc.sh" = "7f0be54351e839b28e6440d287f6468676f9bd3b03ee0246db6d411671f67900"
 "infrastructure/emulator/.cargo/config.toml" = "9ee281cd3f35fc54148f7acf9124aa2a7bf81af24e9b91048e107d1d6876a3ba"
 "infrastructure/emulator/Cargo.lock" = "9d0091d94f0f49d50fc428733b1f1c081f8f929f55d1e9676883c55b38e2a00d"
@@ -45,7 +45,7 @@ dirty = false
 "infrastructure/emulator/link.x" = "6c57fb00a397da044af0dadb93f4a21db7113d63776d123ba9f04f2efbd1ac56"
 "infrastructure/emulator/src/main.rs" = "41402ed7aa65d03453e678d37360f66cbfd31fa1648420dd52b65c4c75c82af1"
 "infrastructure/emulator/src/runtime.rs" = "87791f3bf5eff4ac9fe9cae6861b0ac5a3b66b72e2f324b1b9161f6d5608e463"
-"infrastructure/experiments.json" = "5723319eb7ccbb770ebedbc1d0c5d603b051f4394c329db1c92cf5b87b550d81"
+"infrastructure/experiments.json" = "bd529b7f7ccba6cabb08ebfb1be24528000de4e9af9a595aa4649144a7093099"
 "infrastructure/scripts/AxiomAudit.lean" = "4797c48e34dd2ca52c595c064f6084878190d3e14a3add702f971d30eb8c8862"
 "infrastructure/scripts/AxiomPaths.lean" = "cd07cf52041ad6231758962a0e8747fe37b47dac36d6fd9e022f26dd7f342559"
 "infrastructure/scripts/KernelCheck.lean" = "8d13b0509ecccf0aba4400e225420b6d85d464c083b59453cae3cf01876594fb"
@@ -63,7 +63,7 @@ dirty = false
 "infrastructure/scripts/review_statement.py" = "33951a2db638af7923b625a4de8e69d731defd973d2c9b9c9e428ae69abcf2eb"
 "infrastructure/scripts/run_harness.py" = "a9864d7d6d04f721790b8ab13998defa5c68dbb5404ce1877fea0ce98ce2c4db"
 "infrastructure/scripts/select_experiment.py" = "e721087e03bbf45d3f6d62ab21983fd1b4794dc3d80b7c64d809d51fab4b7203"
-"infrastructure/scripts/verify_starter.sh" = "99041b842db4033abdc5ae9790fcd738183869f0562310d7f57ba931149be93b"
+"infrastructure/scripts/verify_starter.sh" = "7bd4cf9523faeaaf502e3f1820894044af5f1e8ff1802f61cbaffcecea81248b"
 "infrastructure/verify.just" = "2ce3b8dcaa229d5de9021804fbd28eff7cfeba21c2fc440ffcfcb9a459fb5954"
 "justfile" = "2c4aaf5561cc4b61e04507bb6f07a5b66e2ec22ef8ea9cda9bfbee3f37913ec5"
 "lake-manifest.json" = "7d534fcf55fdaf7385daa212260f5a84881e7adec174488d70f1ba0ed32e733e"
