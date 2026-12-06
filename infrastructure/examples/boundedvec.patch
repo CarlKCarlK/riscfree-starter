@@ -1,0 +1,624 @@
+diff --git a/infrastructure/scripts/run_panic_cases.py b/infrastructure/scripts/run_panic_cases.py
+new file mode 100644
+index 0000000..037f029
+--- /dev/null
++++ b/infrastructure/scripts/run_panic_cases.py
+@@ -0,0 +1,79 @@
++"""Run the intentional-panic QEMU cases and require the canonical trap.
++
++Usage: python3 infrastructure/scripts/run_panic_cases.py
++
++Each case is a separate harness build with `BOUNDED_VEC_PANIC_CASE` set,
++in its own target directory. It calls an insertion with an index past the
++length, which must reach the canonical `unimp` word (0xc0001073) at the first
++instruction of the linked panic handler. A case passes only when QEMU reports
++that illegal-instruction trap (mcause 2) at that address and exits with the
++runtime's trap status 2. Any other outcome, including a normal return, fails.
++"""
++
++import os
++import re
++import subprocess
++import sys
++from pathlib import Path
++
++from corrupt_elf import symbol_bytes
++from run_harness import runner
++
++CRATE = Path("infrastructure/emulator")
++CASES = ["u32", "pair"]
++HANDLER = re.compile(r"_RNvCs[A-Za-z0-9]+_7___rustc17rust_begin_unwind")
++UNIMP = bytes.fromhex("731000c0")
++TRAP_STATUS = 2
++
++
++def build(case: str) -> str:
++    environment = dict(os.environ, BOUNDED_VEC_PANIC_CASE=case)
++    target = (CRATE / "target" / f"panic-{case}").resolve()
++    result = subprocess.run(
++        [sys.executable, "-B", "infrastructure/scripts/build_harness.py", str(CRATE),
++         "--target-dir", str(target)],
++        env=environment, stdout=subprocess.PIPE, text=True, check=False)
++    if result.returncode != 0:
++        sys.exit(f"panic case {case}: build failed")
++    return result.stdout.splitlines()[0]
++
++
++def handler_address(elf: str) -> str:
++    symbols = subprocess.run(["nm", "--defined-only", elf], stdout=subprocess.PIPE, text=True,
++                             check=True).stdout
++    handlers = []
++    for line in symbols.splitlines():
++        fields = line.split()
++        if len(fields) == 3 and HANDLER.fullmatch(fields[2]):
++            address, _, name = fields
++            handlers.append((address, name))
++    if len(handlers) != 1:
++        sys.exit(f"{elf}: expected one linked Rust panic handler, got {handlers}")
++    (address, name), = handlers
++    offset, size = symbol_bytes(elf, name)
++    if size < len(UNIMP) or Path(elf).read_bytes()[offset:offset + len(UNIMP)] != UNIMP:
++        sys.exit(f"{elf}: the panic handler does not begin with unimp")
++    return address
++
++
++def main() -> int:
++    command = runner()
++    for case in CASES:
++        elf = build(case)
++        expected = f"FAIL: trap mcause=0x00000002 mepc=0x{handler_address(elf)}"
++        run = subprocess.run([*command, elf], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
++                             text=True, check=False)
++        print(run.stdout, end="")
++        # Older QEMU versions report zero for mtval on this trap. Check the
++        # instruction in the exact ELF above in either case.
++        messages = {f"{expected} mtval=0x{value}" for value in ("c0001073", "00000000")}
++        if run.returncode != TRAP_STATUS or messages.isdisjoint(run.stdout.splitlines()):
++            print(f"BoundedVec<{case}> expected panic FAIL: wanted `{expected}` and exit "
++                  f"{TRAP_STATUS}, got exit {run.returncode}", file=sys.stderr)
++            return 1
++        print(f"BoundedVec<{case}> expected panic PASS")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/src/bounded_vec.rs b/src/bounded_vec.rs
+new file mode 100644
+index 0000000..da584ff
+--- /dev/null
++++ b/src/bounded_vec.rs
+@@ -0,0 +1,75 @@
++use core::{mem::MaybeUninit, ops::Deref, ptr, slice};
++
++/// A fixed-capacity vector that exclusively borrows its backing storage.
++///
++/// The vector owns the values in the initialized prefix of the storage:
++/// dropping the vector drops them, as `Vec` and `heapless::Vec` do. The
++/// storage itself stays borrowed and is never freed.
++pub struct BoundedVec<'a, T> {
++    storage: &'a mut [MaybeUninit<T>],
++    len: usize,
++}
++
++impl<'a, T> BoundedVec<'a, T> {
++    /// Starts with an empty initialized prefix.
++    pub fn new(storage: &'a mut [MaybeUninit<T>]) -> Self {
++        Self { storage, len: 0 }
++    }
++
++    pub fn capacity(&self) -> usize {
++        self.storage.len()
++    }
++
++    /// Inserts before `index`. Inserting at the current length appends.
++    ///
++    /// Returns the supplied value if the vector is full.
++    ///
++    /// # Panics
++    ///
++    /// Panics if `index` is greater than the current length. The vector is
++    /// unchanged and `value` is dropped while unwinding.
++    #[inline]
++    pub fn insert(&mut self, index: usize, value: T) -> Result<(), T> {
++        let len = self.len;
++        assert!(index <= len, "BoundedVec insertion index out of bounds");
++        if len == self.capacity() {
++            return Err(value);
++        }
++
++        // SAFETY: index <= len < capacity, so slots index..=len lie in the
++        // storage. The copy moves the len - index initialized values up one
++        // slot, which `ptr::copy` permits to overlap; slot index then holds
++        // a stale bitwise copy that the write overwrites without dropping.
++        // Nothing here can panic, so no value is duplicated or lost.
++        unsafe {
++            let slot = self.storage.as_mut_ptr().add(index);
++            ptr::copy(slot, slot.add(1), len - index);
++            slot.write(MaybeUninit::new(value));
++        }
++        self.len = len + 1;
++        Ok(())
++    }
++}
++
++impl<T> Deref for BoundedVec<'_, T> {
++    type Target = [T];
++
++    fn deref(&self) -> &[T] {
++        // SAFETY: The first len slots hold valid T values. MaybeUninit<T>
++        // has T's layout. The slice borrows the storage through self.
++        unsafe { slice::from_raw_parts(self.storage.as_ptr().cast(), self.len) }
++    }
++}
++
++impl<T> Drop for BoundedVec<'_, T> {
++    fn drop(&mut self) {
++        // SAFETY: The first len slots hold valid T values that this vector
++        // owns, and none is used again after this.
++        unsafe {
++            ptr::drop_in_place(ptr::slice_from_raw_parts_mut(
++                self.storage.as_mut_ptr().cast::<T>(),
++                self.len,
++            ));
++        }
++    }
++}
+diff --git a/src/lib.rs b/src/lib.rs
+index a028ab5..d4b2deb 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,18 +1,43 @@
+-//! The functions whose linked machine code is verified.
+-//!
+-//! Each verified function is `#[unsafe(no_mangle)] pub extern "C"`, so it has
+-//! a stable symbol and the C calling convention that the Lean proofs assume.
+-//! `just prove` requires a proof in `proof/Routines.lean` for each stable-name
+-//! export and any globally defined Rust helper that survives linking.
+-
+ #![no_std]
+ 
+-/// Count the one bits in four 32-bit words.
++mod bounded_vec;
++mod pair;
++pub use bounded_vec::BoundedVec;
++pub use pair::Pair;
++
++use core::mem::MaybeUninit;
++
++// Rust-ABI entry points for examining and testing the linked specializations.
++#[unsafe(no_mangle)]
++pub extern "Rust" fn bounded_vec_u32_new<'a>(
++    out: &mut MaybeUninit<BoundedVec<'a, u32>>,
++    storage: &'a mut [MaybeUninit<u32>],
++) {
++    out.write(BoundedVec::new(storage));
++}
++
++#[unsafe(no_mangle)]
++pub extern "Rust" fn bounded_vec_pair_new<'a>(
++    out: &mut MaybeUninit<BoundedVec<'a, Pair>>,
++    storage: &'a mut [MaybeUninit<Pair>],
++) {
++    out.write(BoundedVec::new(storage));
++}
++
++#[unsafe(no_mangle)]
++pub extern "Rust" fn bounded_vec_u32_insert(
++    vec: &mut BoundedVec<'_, u32>,
++    index: usize,
++    value: u32,
++) -> Result<(), u32> {
++    vec.insert(index, value)
++}
++
+ #[unsafe(no_mangle)]
+-pub extern "C" fn popcount128(words: &[u32; 4]) -> u8 {
+-    let mut total = 0u8;
+-    for word in words {
+-        total += word.count_ones() as u8;
+-    }
+-    total
++pub extern "Rust" fn bounded_vec_pair_insert(
++    vec: &mut BoundedVec<'_, Pair>,
++    index: usize,
++    value: Pair,
++) -> Result<(), Pair> {
++    vec.insert(index, value)
+ }
+diff --git a/src/pair.rs b/src/pair.rs
+new file mode 100644
+index 0000000..f167823
+--- /dev/null
++++ b/src/pair.rs
+@@ -0,0 +1,6 @@
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++#[repr(C)]
++pub struct Pair {
++    pub key: u32,
++    pub value: u32,
++}
+diff --git a/tests/integration.rs b/tests/integration.rs
+index b960c6d..4d1cdc4 100644
+--- a/tests/integration.rs
++++ b/tests/integration.rs
+@@ -1,51 +1,165 @@
+-//! The test cases of every routine in `src/lib.rs`.
+-//!
+-//! `cargo test` (`just test`) runs them natively, on this computer. The QEMU
+-//! harness (`just emulate`) includes this same file as a module and runs them
+-//! on the linked RISC-V machine code, so the lines marked for tests only are
+-//! left out there. Passing tests are not a proof; `just prove` checks the
+-//! linked machine code against the Lean proofs.
+-//!
+-//! For a new routine, declare it below, add a function with its cases, and
+-//! call that function from `run`.
++use core::{
++    fmt::{Arguments, Debug},
++    hint::black_box,
++    mem::MaybeUninit,
++};
+ 
+-use core::{fmt::Arguments, hint::black_box};
++use riscfree_starter::{
++    BoundedVec, Pair, bounded_vec_pair_insert, bounded_vec_pair_new, bounded_vec_u32_insert,
++    bounded_vec_u32_new,
++};
+ 
+-use riscfree_starter::popcount128;
++pub const PANIC_USES_TRAP: bool = true;
+ 
+-pub const PANIC_USES_TRAP: bool = false;
++type Constructor<T> =
++    for<'a> extern "Rust" fn(&mut MaybeUninit<BoundedVec<'a, T>>, &'a mut [MaybeUninit<T>]);
++type Insert<T> = extern "Rust" fn(&mut BoundedVec<'_, T>, usize, T) -> Result<(), T>;
+ 
+-/// Run every routine's cases, reporting each line through `print`. A failed
+-/// case panics.
+-pub fn run(mut print: impl FnMut(Arguments<'_>)) {
+-    popcount128_cases(&mut print);
++fn construct<T: Copy>(storage: &mut [MaybeUninit<T>], new: Constructor<T>) -> BoundedVec<'_, T> {
++    let mut out = MaybeUninit::uninit();
++    new(black_box(&mut out), black_box(storage));
++    // SAFETY: Each linked constructor initializes the entire handle.
++    unsafe { out.assume_init() }
++}
++
++fn ordinary_cases<T: Copy + Debug + Eq>(
++    new: Constructor<T>,
++    insert: Insert<T>,
++    [a, b, c, d, e]: [T; 5],
++) {
++    let mut storage = [MaybeUninit::uninit(); 4];
++    let mut vec = construct(&mut storage, new);
++    assert!(vec.is_empty());
++    assert_eq!(vec.capacity(), 4);
++    assert_eq!(insert(black_box(&mut vec), 0, c), Ok(()));
++    assert_eq!(insert(black_box(&mut vec), 1, d), Ok(()));
++    assert_eq!(insert(black_box(&mut vec), 0, a), Ok(()));
++    assert_eq!(insert(black_box(&mut vec), 1, b), Ok(()));
++    assert_eq!(&*vec, &[a, b, c, d]);
++    assert_eq!(vec.len(), 4);
++    assert_eq!(vec[2], c);
++    assert_eq!(insert(black_box(&mut vec), 2, e), Err(e));
++    assert_eq!(&*vec, &[a, b, c, d]);
++    assert_eq!(vec.capacity(), 4);
++
++    let mut zero = construct(&mut [], new);
++    assert_eq!(zero.capacity(), 0);
++    assert_eq!(insert(black_box(&mut zero), 0, a), Err(a));
++    assert!(zero.is_empty());
++
++    let mut initialized = [MaybeUninit::new(e); 3];
++    {
++        let mut vec = construct(&mut initialized, new);
++        assert!(vec.is_empty());
++        assert_eq!(insert(black_box(&mut vec), 0, a), Ok(()));
++    }
++    // SAFETY: The spare slots were initialized before constructing the vector.
++    assert_eq!(unsafe { initialized[1].assume_init() }, e);
++    assert_eq!(unsafe { initialized[2].assume_init() }, e);
++
++    let mut storage = [MaybeUninit::uninit(); 8];
++    let mut vec = construct(&mut storage, new);
++    for value in [a, b, c, d, e] {
++        let end = vec.len();
++        assert_eq!(insert(black_box(&mut vec), end, value), Ok(()));
++    }
++    assert_eq!(insert(black_box(&mut vec), 0, e), Ok(()));
++    assert_eq!(&*vec, &[e, a, b, c, d, e]);
+ }
+ 
+-// Each case is four words and the number of one bits in them.
+-const POPCOUNT128_CASES: [([u32; 4], u8); 6] = [
+-    ([0, 0, 0, 0], 0),
+-    ([u32::MAX; 4], 128),
+-    ([u32::MAX, u32::MAX, u32::MAX, 0x7fff_ffff], 127),
+-    ([1, 2, 4, 8], 4),
+-    ([0x8000_0000, 0, 0, 1], 2),
+-    ([0xdead_beef, 0x1234_5679, 0x0f0f_0f0f, 0x5555_5555], 70),
++const PAIRS: [Pair; 5] = [
++    Pair { key: 1, value: 11 },
++    Pair { key: 2, value: 22 },
++    Pair { key: 3, value: 33 },
++    Pair { key: 4, value: 44 },
++    Pair { key: 5, value: 55 },
+ ];
+ 
+-fn popcount128_cases(mut print: impl FnMut(Arguments<'_>)) {
+-    for (words, expected) in POPCOUNT128_CASES {
+-        // `black_box` keeps the compiler from evaluating the call at build time.
+-        let count = popcount128(black_box(&words));
+-        print(format_args!(
+-            "popcount128([0x{:08x}, 0x{:08x}, 0x{:08x}, 0x{:08x}]) = {count}",
+-            words[0], words[1], words[2], words[3]
+-        ));
+-        assert_eq!(count, expected);
++pub fn run(mut print: impl FnMut(Arguments<'_>)) {
++    #[cfg(not(test))]
++    match option_env!("BOUNDED_VEC_PANIC_CASE") {
++        None => {}
++        Some("u32") => return panic_u32(),
++        Some("pair") => return panic_pair(),
++        Some(_) => panic!("unknown BoundedVec test mode"),
++    }
++
++    ordinary_cases(
++        bounded_vec_u32_new,
++        bounded_vec_u32_insert,
++        [10, 20, 30, 40, 50],
++    );
++    print(format_args!("BoundedVec<u32> PASS"));
++    ordinary_cases(bounded_vec_pair_new, bounded_vec_pair_insert, PAIRS);
++    print(format_args!("BoundedVec<Pair> PASS"));
++}
++
++#[cfg(test)]
++fn invalid_insert<T: Copy + Debug + Eq>(insert: Insert<T>, vec: &mut BoundedVec<'_, T>, value: T) {
++    let index = black_box(vec.len() + 1);
++    let result = insert(black_box(vec), index, value);
++    panic!("invalid insertion returned {result:?}");
++}
++
++#[cfg(not(test))]
++fn trigger_invalid_insert<T: Copy + Debug + Eq>(
++    new: Constructor<T>,
++    insert: Insert<T>,
++    [a, b]: [T; 2],
++) {
++    let mut storage = [MaybeUninit::uninit()];
++    let mut vec = construct(&mut storage, new);
++    if insert(black_box(&mut vec), 0, a).is_ok() {
++        let index = black_box(vec.len() + 1);
++        let _ = black_box(insert(black_box(&mut vec), index, b));
+     }
+-    print(format_args!("popcount128 PASS"));
+ }
+ 
+-// Tests only: the entry point `cargo test` runs.
++#[cfg(not(test))]
++fn panic_u32() {
++    trigger_invalid_insert(bounded_vec_u32_new, bounded_vec_u32_insert, [10, 20]);
++}
++
++#[cfg(not(test))]
++fn panic_pair() {
++    trigger_invalid_insert(
++        bounded_vec_pair_new,
++        bounded_vec_pair_insert,
++        [PAIRS[0], PAIRS[1]],
++    );
++}
++
++#[cfg(test)]
++fn check_panic<T: Copy + Debug + Eq>(new: Constructor<T>, insert: Insert<T>, [a, b]: [T; 2]) {
++    use std::panic::{AssertUnwindSafe, catch_unwind};
++
++    let mut storage = [MaybeUninit::uninit()];
++    let mut vec = construct(&mut storage, new);
++    assert_eq!(insert(black_box(&mut vec), 0, a), Ok(()));
++    let error = catch_unwind(AssertUnwindSafe(|| invalid_insert(insert, &mut vec, b))).unwrap_err();
++    assert_eq!(
++        error.downcast_ref::<&str>(),
++        Some(&"BoundedVec insertion index out of bounds")
++    );
++    assert_eq!(&*vec, &[a]);
++    assert_eq!(vec.capacity(), 1);
++}
++
+ #[test]
+-fn cases() {
++fn ordinary_insertions() {
+     run(|line| println!("{line}"));
+ }
++
++#[test]
++fn invalid_u32_index_panics_even_when_full() {
++    check_panic(bounded_vec_u32_new, bounded_vec_u32_insert, [10, 20]);
++}
++
++#[test]
++fn invalid_pair_index_panics_even_when_full() {
++    check_panic(
++        bounded_vec_pair_new,
++        bounded_vec_pair_insert,
++        [PAIRS[0], PAIRS[1]],
++    );
++}
+diff --git a/tests/ownership.rs b/tests/ownership.rs
+new file mode 100644
+index 0000000..1a84e01
+--- /dev/null
++++ b/tests/ownership.rs
+@@ -0,0 +1,171 @@
++//! Native ownership tests of `BoundedVec` with non-`Copy` elements: moves,
++//! destruction, capacity errors, and unwinding from the index panic. These
++//! exercise the generic collection; the QEMU cases and the proofs cover the
++//! `u32` and `Pair` specializations.
++
++use std::{
++    cell::RefCell,
++    mem::MaybeUninit,
++    panic::{AssertUnwindSafe, catch_unwind},
++    rc::Rc,
++};
++
++use riscfree_starter::BoundedVec;
++
++/// Records its label in a shared log when dropped.
++#[derive(Debug)]
++struct Tracked {
++    label: String,
++    log: Rc<RefCell<Vec<String>>>,
++}
++
++impl Tracked {
++    fn new(label: &str, log: &Rc<RefCell<Vec<String>>>) -> Self {
++        Self { label: label.to_owned(), log: Rc::clone(log) }
++    }
++}
++
++impl Drop for Tracked {
++    fn drop(&mut self) {
++        self.log.borrow_mut().push(self.label.clone());
++    }
++}
++
++fn storage<T, const N: usize>() -> [MaybeUninit<T>; N] {
++    [const { MaybeUninit::uninit() }; N]
++}
++
++fn labels<'v>(vec: &'v BoundedVec<'_, Tracked>) -> Vec<&'v str> {
++    vec.iter().map(|item| item.label.as_str()).collect()
++}
++
++fn dropped(log: &Rc<RefCell<Vec<String>>>) -> Vec<String> {
++    log.borrow().clone()
++}
++
++#[test]
++fn overlapping_moves_keep_order_of_owned_strings() {
++    let mut slots = storage::<String, 6>();
++    let mut vec = BoundedVec::new(&mut slots);
++    for (index, word) in [(0, "c"), (0, "a"), (1, "b"), (3, "e"), (3, "d"), (0, "start")] {
++        assert_eq!(vec.insert(index, word.to_owned()), Ok(()));
++    }
++    assert_eq!(&*vec, ["start", "a", "b", "c", "d", "e"]);
++    assert_eq!(vec.capacity(), 6);
++}
++
++#[test]
++fn boxed_values_move_without_reallocation() {
++    let mut slots = storage::<Box<u64>, 4>();
++    let mut vec = BoundedVec::new(&mut slots);
++    let first = Box::new(1);
++    let address = &*first as *const u64;
++    vec.insert(0, first).unwrap();
++    vec.insert(0, Box::new(0)).unwrap();
++    vec.insert(1, Box::new(5)).unwrap();
++    // The box moved two slots; its heap allocation did not.
++    assert_eq!(&*vec[2] as *const u64, address);
++    assert_eq!(vec.iter().map(|value| **value).collect::<Vec<_>>(), [0, 5, 1]);
++}
++
++#[test]
++fn insertion_drops_nothing_and_vector_drops_each_value_once() {
++    let log = Rc::new(RefCell::new(Vec::new()));
++    let mut slots = storage::<Tracked, 4>();
++    {
++        let mut vec = BoundedVec::new(&mut slots);
++        vec.insert(0, Tracked::new("b", &log)).unwrap();
++        vec.insert(0, Tracked::new("a", &log)).unwrap();
++        vec.insert(2, Tracked::new("d", &log)).unwrap();
++        vec.insert(2, Tracked::new("c", &log)).unwrap();
++        assert_eq!(labels(&vec), ["a", "b", "c", "d"]);
++        assert!(dropped(&log).is_empty(), "insertion must not drop a stored value");
++    }
++    assert_eq!(dropped(&log), ["a", "b", "c", "d"]);
++}
++
++#[test]
++fn partially_filled_storage_drops_only_the_initialized_prefix() {
++    let log = Rc::new(RefCell::new(Vec::new()));
++    let mut slots = storage::<Tracked, 8>();
++    {
++        let mut vec = BoundedVec::new(&mut slots);
++        vec.insert(0, Tracked::new("only", &log)).unwrap();
++    }
++    assert_eq!(dropped(&log), ["only"]);
++}
++
++#[test]
++fn full_vector_returns_the_supplied_value_unchanged() {
++    let log = Rc::new(RefCell::new(Vec::new()));
++    let mut slots = storage::<Tracked, 2>();
++    let mut vec = BoundedVec::new(&mut slots);
++    vec.insert(0, Tracked::new("x", &log)).unwrap();
++    vec.insert(1, Tracked::new("y", &log)).unwrap();
++    for index in [0, 1, 2] {
++        let rejected = vec.insert(index, Tracked::new("z", &log)).unwrap_err();
++        assert_eq!(rejected.label, "z");
++        assert!(dropped(&log).is_empty(), "a capacity error drops nothing");
++        drop(rejected);
++        assert_eq!(dropped(&log), ["z"]);
++        log.borrow_mut().clear();
++    }
++    assert_eq!(labels(&vec), ["x", "y"]);
++    drop(vec);
++    assert_eq!(dropped(&log), ["x", "y"]);
++}
++
++#[test]
++fn zero_capacity_rejects_every_value() {
++    let mut slots = storage::<String, 0>();
++    let mut vec = BoundedVec::new(&mut slots);
++    assert_eq!(vec.insert(0, "value".to_owned()), Err("value".to_owned()));
++    assert!(vec.is_empty());
++}
++
++#[test]
++fn invalid_index_panics_unwinds_and_leaves_the_vector_intact() {
++    let log = Rc::new(RefCell::new(Vec::new()));
++    let mut slots = storage::<Tracked, 4>();
++    let mut vec = BoundedVec::new(&mut slots);
++    vec.insert(0, Tracked::new("kept", &log)).unwrap();
++
++    let value = Tracked::new("rejected", &log);
++    let outcome = catch_unwind(AssertUnwindSafe(|| vec.insert(2, value)));
++    let payload = outcome.expect_err("an index past the length must panic");
++    let message = payload.downcast_ref::<&str>().copied().unwrap_or_default();
++    assert_eq!(message, "BoundedVec insertion index out of bounds");
++
++    // Unwinding dropped the supplied value once and nothing else.
++    assert_eq!(dropped(&log), ["rejected"]);
++    assert_eq!(labels(&vec), ["kept"]);
++
++    // The vector is still usable and still owns its value.
++    vec.insert(1, Tracked::new("after", &log)).unwrap();
++    assert_eq!(labels(&vec), ["kept", "after"]);
++    drop(vec);
++    assert_eq!(dropped(&log), ["rejected", "kept", "after"]);
++}
++
++#[test]
++fn invalid_index_panics_even_when_full() {
++    let mut slots = storage::<String, 1>();
++    let mut vec = BoundedVec::new(&mut slots);
++    vec.insert(0, "a".to_owned()).unwrap();
++    let outcome = catch_unwind(AssertUnwindSafe(|| vec.insert(2, "b".to_owned())));
++    assert!(outcome.is_err(), "the index check precedes the capacity check");
++    assert_eq!(&*vec, ["a"]);
++}
++
++#[test]
++fn zero_sized_values_are_counted() {
++    #[derive(Debug, PartialEq)]
++    struct Unit;
++    let mut slots = storage::<Unit, 3>();
++    let mut vec = BoundedVec::new(&mut slots);
++    for index in [0, 0, 1] {
++        vec.insert(index, Unit).unwrap();
++    }
++    assert_eq!(vec.len(), 3);
++    assert_eq!(vec.insert(0, Unit), Err(Unit));
++}
