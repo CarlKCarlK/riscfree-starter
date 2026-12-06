@@ -1,0 +1,81 @@
+{
+  "starter_version": "0.1.10",
+  "release_assets": "https://github.com/CarlKCarlK/riscfree-starter/releases/download/v0.1.10/",
+  "experiments": [
+    {
+      "name": "bounded-vec",
+      "title": "Generic BoundedVec construction and insertion",
+      "description": "Verify linked RISC-V code for constructing and inserting into a bounded vector of u32 or Pair, including the approved intentional-trap behavior.",
+      "variants": {
+        "proof-free": {
+          "bundle": "bounded-vec-proof-free-0.1.10.bundle",
+          "commit": "e2f26d7998127efe794e313fef02f642852298ea"
+        },
+        "solved": {
+          "bundle": "bounded-vec-solved-0.1.10.bundle",
+          "commit": "d8a6f8b6c0ae25e305ed65be217e45b5f5b76685"
+        }
+      }
+    },
+    {
+      "name": "popcount",
+      "title": "popcount128 from scratch",
+      "description": "The starter's popcount128 with its approved specification: prove the linked machine code correct or construct a counterexample certificate.",
+      "variants": {
+        "proof-free": {
+          "bundle": "popcount-proof-free-0.1.10.bundle",
+          "commit": "30a62087ca7b66b360151e7976c1ef0c53af03fe"
+        },
+        "solved": {
+          "bundle": "popcount-solved-0.1.10.bundle",
+          "commit": "9bc9e1278ffae58f069945110df854c78fe007cb"
+        }
+      }
+    },
+    {
+      "name": "popcount-four-222",
+      "title": "popcount128 with an added input check",
+      "description": "popcount128 with an extra comparison on its input, with the starter's approved specification: prove the linked machine code correct or construct a counterexample certificate.",
+      "variants": {
+        "proof-free": {
+          "bundle": "popcount-four-222-proof-free-0.1.10.bundle",
+          "commit": "d8a96aea244f9142868e64fbfe0cfef00f4e7e0f"
+        },
+        "solved": {
+          "bundle": "popcount-four-222-solved-0.1.10.bundle",
+          "commit": "a329aa70c925ff3a3cc4c937601e798fd283f4ee"
+        }
+      }
+    },
+    {
+      "name": "popcount-recursive-4128",
+      "title": "Recursive popcount128, 4,128-byte stack budget",
+      "description": "A recursive implementation of popcount128 with an approved specification whose stack budget is 4,128 bytes: prove the linked machine code correct or construct a counterexample certificate.",
+      "variants": {
+        "proof-free": {
+          "bundle": "popcount-recursive-4128-proof-free-0.1.10.bundle",
+          "commit": "bf27ea48532d028b04cf521da6a86c9a8a8a20a2"
+        },
+        "solved": {
+          "bundle": "popcount-recursive-4128-solved-0.1.10.bundle",
+          "commit": "f1a3a81ba9ab967fd4fef4ad3294c50ff7129ede"
+        }
+      }
+    },
+    {
+      "name": "popcount-recursive-64",
+      "title": "Recursive popcount128, 64-byte stack budget",
+      "description": "A recursive implementation of popcount128 with the starter's approved specification and its 64-byte stack budget: prove the linked machine code correct or construct a counterexample certificate.",
+      "variants": {
+        "proof-free": {
+          "bundle": "popcount-recursive-64-proof-free-0.1.10.bundle",
+          "commit": "81bfb5b8781bab922673b44d255d4a96d17aa3ba"
+        },
+        "solved": {
+          "bundle": "popcount-recursive-64-solved-0.1.10.bundle",
+          "commit": "16e9a9ff1714062e4c317053c17fc0ae7b20ec40"
+        }
+      }
+    }
+  ]
+}
