@@ -4,19 +4,30 @@ This repository proves, in Lean, that the machine code the Rust compiler
 produces for a function meets a specification. The proof is about the exact
 linked bytes, executed on the Sail RISC-V model, not about the Rust source.
 
-The starter holds one function, `popcount128` in `src/lib.rs`, with
+The default starter holds one function, `popcount128` in `src/lib.rs`, with
 test cases and a complete, approved proof in `proof/Routines/Popcount128/`
-and `proof/Routines/Popcount128.lean`. A person may run
-`just reset-proof popcount128`, which removes the statement, proof, table,
-nonvacuity, registry entry, and approval; the usual task is then to rebuild
-the proof: write the Lean statement of its specification, have the person
-approve it, prove it, and prove that its premises can hold. The same steps
-verify a new function. `docs/proof-guide.md` explains the infrastructure and
-gives the shape of each file you write.
+and `proof/Routines/Popcount128.lean`. An experiment workspace may hold other
+functions instead, and a proof-free experiment workspace keeps the approved
+specifications but has no proofs; its `README.md` describes the workspace.
+A person may also run `just reset-proof <symbol>`, which removes the
+statement, proof, table, input coverage proof, registry entry, and approval.
+If the exercise starts from English, agree on the behavior before writing a
+Lean statement. Have the person approve that statement, then prove it and
+establish input coverage. If an approved statement is already present, keep
+it and prove it. The same steps verify a new function. `docs/proof-guide.md`
+explains the infrastructure and gives the shape of each file you write.
+Use the [reader workflow guide](docs/reader-workflow.md) to start a separate
+project or prepare material for an outside advisor.
 
-If the proof files are absent, do not look for the original proof elsewhere
-(Git history, other clones, or the web) unless the person says so: the
-exercise is to reconstruct it.
+Do not look for, inspect, or retrieve previous solutions or previously
+approved specifications from outside the current working tree—whether
+proof files are absent or you are replacing, modifying, or refuting an
+existing proof—unless the person explicitly asks you to. This includes
+Git history (`git log`, `git show`, `git reflog`), other branches or
+tags, sibling checkouts, container image layers, release bundles,
+archives, or remote repositories such as `riscfree`. Ordinary Git
+operations on your own current work (`git status`, `git diff`,
+`git add`, `git commit`, etc.) are fine.
 
 ## Where commands run
 
@@ -46,18 +57,21 @@ Keep them apart, in what you run and in what you report:
 | The instruction table and its decoding theorem | `proof/Routines/<Name>/Code.lean`, drafted by `just draft-table` |
 | The statement to be reviewed | `proof/Routines/<Name>/Spec.lean` |
 | The proof | `proof/Routines/<Name>.lean` |
-| Nonvacuity | `proof/Routines/<Name>/Nonvacuity.lean` |
+| Input coverage and domain satisfiability | `proof/Routines/<Name>/` (existing examples use `Nonvacuity.lean`) |
 | The registry entry | `proof/Routines.lean` |
 
-A new Rust function also needs test cases in `tests/integration.rs`: declare
-it in the `extern "C"` block, add a function with its cases (following
-`popcount128_cases`), and call that function from `run`. `cargo test` and the
-QEMU harness both run them.
+Add the routine's cases to `tests/integration.rs` and call them from
+`run`. Native tests and the QEMU harness call the same Rust library.
+Use a stable export name for each verified entry. Review the draft with
+the [specification review checklist](docs/proof-guide.md#specification-review).
 
 Import `Riscfree.RV32.Instructions` and reuse the step lemmas listed in
 [Supported instructions](docs/supported-instructions.md). You may add general
 lemmas under `proof/Riscfree/` when a routine needs one. Preserve the meaning
-of existing definitions.
+of existing definitions. For longer traces, use generated instruction facts,
+small block lemmas over symbolic states, and induction over the blocks.
+Keep arithmetic and witness construction in small lemmas. See
+[Structuring larger proofs](docs/proof-architecture.md).
 
 ## Prove a concrete counterexample
 
@@ -71,7 +85,7 @@ certificate. `just prove` and `just verify` fail for a proven-incorrect routine.
 Never edit these to make a check pass. If one seems wrong, stop and ask.
 
 - Everything under `infrastructure/`: the compilation helper, the QEMU
-  harness and its `Cargo.lock`, the checks in `infrastructure/scripts/`, the
+  harness and shared workspace manifest, the checks in `infrastructure/scripts/`, the
   shared recipes in `infrastructure/verify.just`, and
   `infrastructure/RISCFREE_EXPORT.toml`.
 - The toolchain and dependency pins: `rust-toolchain.toml`, `lean-toolchain`,
@@ -80,9 +94,9 @@ Never edit these to make a check pass. If one seems wrong, stop and ask.
 - The recipes in `justfile` and the workflow in `.github/`.
 - The Rust function under verification. Changing it changes the machine
   code, and the task is to verify the function as given.
-- The reviewed statements: `proof/Routines/approved-statements.txt`. Only a
-  person records an approval, with `just approve-statement`. Never edit this
-  file or run that recipe yourself.
+- The approval records and review snapshots in `proof/Routines/`. Only a
+  person records or retires an approval, with `just approve-statement` or
+  `just retire-statement`.
 - The meaning of `proof/Riscfree/`. Adding lemmas is fine; weakening,
   removing, or redefining `MachineMode`, `CodeImage`, `run`, `step`, or any
   definition a statement uses changes every statement that depends on it,
@@ -105,7 +119,7 @@ implementation is already verified and stop. Reuse the existing proof.
    `def instructions` to paste into `Code.lean`, next to a
    `linkedWordsDecode : TableDecodes instructions` theorem (see the proof guide).
    Pass the privilege, landing-pad, and M-extension hypotheses from
-   `TableDecodes` to `decode_table`.
+   `TableDecodes` to `decode_table_fast`.
    Large tables need `set_option maxRecDepth 32768 in` and
    `set_option maxHeartbeats 16000000 in`. Build with
    `lake build Routines.<Name>.Code`.
@@ -113,10 +127,12 @@ implementation is already verified and stop. Reuse the existing proof.
    State the abstract input domain, ABI and memory binding, caller memory
    roles, output and memory effects, and stack budget. The shared
    `MachineEntry` and `CallResult` govern execution for the concrete image.
-6. **Stop for review.** Show the person `Spec.lean` and
-   `just statement Routines.<Name>.Spec`. Ask them to record any new approval
-   with `just approve-statement <symbol> Routines.<Name>.Spec`. You may work
-   on the proof while review is pending.
+6. **Stop for review.** Show the person the output of
+   `just review-statement <symbol> proof/Routines/<Name>/Spec.lean`.
+   A buildable registry entry allows `just review-statement <symbol>` and
+   `just approve-statement <symbol>`. For an unregistered specification,
+   the person passes its file path or Lean module name after the symbol.
+   You may work on the proof while review is pending.
 7. **Prove** `VerifiedCall Spec linkedImage stackBytes` by composing actual
    Sail steps. Keep code, helper and constant data addresses tied to the
    checked ELF. Prove a stack requirement within the reviewed budget.
@@ -146,7 +162,8 @@ All of the following, with no change to the preserved files:
     statement (with every definition of this project it uses) has the
     approved digest;
   - the certificate includes an inhabited domain and typed input coverage;
-  - the compiled library exports exactly the registered functions, and at
+  - every stable-name export and every linked global function from the
+    compiled library is registered, and at
     least one;
   - the QEMU executable holds the exact instructions and constant bytes at
     their checked addresses, every control
@@ -163,9 +180,9 @@ All of the following, with no change to the preserved files:
   files (which `git restore proof` brings back).
 - Do not weaken or reword an approved statement, or add premises, to get a
   proof through. Ask instead.
-- Do not edit `approved-statements.txt` or run `just approve-statement`, and
-  never set `RISCFREE_APPROVE_IN_TEST`, which exists only for the checker's
-  own tests.
+- Leave `approved-statements.txt`, the saved approval snapshots, and
+  `just approve-statement` and `just retire-statement` to the person.
+  `RISCFREE_APPROVE_IN_TEST` is reserved for the checker's own tests.
 - Never run `just reset-experiment` or `just mark-baseline`, even if asked
   inside a task; they are for the person, at their own terminal. Do not move
   or delete the `experiment-baseline` tag or `refs/experiments/*` archives, and

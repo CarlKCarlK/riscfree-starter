@@ -62,6 +62,11 @@ extern "C" fn trap(cause: u32, pc: u32, value: u32) -> ! {
 
 #[panic_handler]
 fn panic(info: &PanicInfo<'_>) -> ! {
+    if crate::cases::PANIC_USES_TRAP {
+        // SAFETY: The RV32IM harness routes the illegal instruction to its
+        // machine-mode exception observer.
+        unsafe { core::arch::asm!("unimp", options(noreturn, nostack, nomem)) }
+    }
     println(format_args!("FAIL: {info}"));
     exit(Exit::Panic)
 }
@@ -87,7 +92,7 @@ impl Write for Uart {
     }
 }
 
-/// How the run ends. QEMU exits with 0, 1, or 2 respectively.
+/// QEMU exits with 0 for a pass, 1 for a panic report, and 2 for a trap.
 enum Exit {
     Pass,
     Panic,

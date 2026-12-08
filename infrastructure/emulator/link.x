@@ -14,9 +14,9 @@ MEMORY
 SECTIONS
 {
   .text : { KEEP(*(.text.start)) *(.text .text.*) } > RAM
-  /* The starter grants reads only from this object's fixed-size pools. */
+  /* The starter grants reads only from the routine library's fixed-size pools. */
   .riscfree_constants : ALIGN(4) {
-    */routines.o(.rodata.cst4 .rodata.cst8 .rodata.cst16 .rodata.cst32)
+    */libriscfree_starter-*.rlib:*.o(.rodata.cst4 .rodata.cst8 .rodata.cst16 .rodata.cst32)
   } > RAM
   .rodata : ALIGN(4) { *(.srodata .srodata.*) *(.rodata .rodata.*) } > RAM
   .data : ALIGN(4) { *(.sdata .sdata.*) *(.data .data.*) } > RAM

@@ -59,7 +59,7 @@ From strongest convenience to strongest independence:
    With the GitHub CLI:
 
    ```bash
-   gh attestation verify oci://ghcr.io/carlkcarlk/riscfree-starter:0.1.5 --owner CarlKCarlK
+   gh attestation verify oci://ghcr.io/carlkcarlk/riscfree-starter:0.1.11 --owner CarlKCarlK
    ```
 
 2. **Kernel replay.** `just kernel-check` replays every declaration of every
@@ -82,14 +82,24 @@ From strongest convenience to strongest independence:
 
 ## The statement approval
 
-A reviewer reads `Spec.lean` and its shared definitions, then runs
-`just approve-statement SYMBOL Routines.<Name>.Spec`. The record binds the
-symbol to the specification. SHA-256 covers a versioned structural encoding
-of the elaborated specification and its transitive dependencies, including
+A reviewer runs `just review-statement SYMBOL` to compare the current
+specification and shared machine contract against the working sources
+captured at the last approval. After reading the specification against the intended Rust
+behavior, the reviewer runs `just approve-statement SYMBOL`. Both commands
+resolve the specification through the registry, and both accept an explicit
+Lean module name or `.lean` path after the symbol.
+
+The record binds the symbol to the specification. SHA-256 covers a versioned
+structural encoding of the elaborated specification and its transitive dependencies, including
 coverage and the shared call contract, plus the Lean toolchain and Lake
 dependency pins.
-`just statement-digest SYMBOL Routines.<Name>.Spec` computes the same
-digest for review.
+`just statement-digest SYMBOL` computes the same digest for review and
+accepts the same optional module or path. The source diff is a reading aid.
+Lean's elaborated digest determines whether the recorded approval applies.
+Review checks the snapshot's SHA-256 checksum against a comment beside the
+recorded approval, regardless of which source files were committed. CI
+flags changes to the record and snapshot. If the snapshot is missing or
+inconsistent, review displays the complete current contract.
 
 The checked ELF image and the reviewed behavior are separate inputs to the
 certificate. Replacing an implementation requires matching tables, Sail
@@ -147,6 +157,20 @@ The contract sorts memory into three kinds.
 - **Caller-granted memory** is the regions the specification lists, with the
   read and write permissions it states. A read-only region may lie in
   image-owned memory, for example a caller's pointer to a static constant.
+- **Caller-owned allocations** are the listed regions marked `owned`: memory
+  the caller holds exclusively as valid mutable storage under the supported
+  machine model. `MachineEntry.allocations` requires each to be disjoint
+  from every ELF load range and to be readable and writable memory at
+  every naturally aligned access of width 1, 2 or 4
+  (`ByteRange.Accessible`), and `allocationsSeparate` keeps them pairwise
+  disjoint. `callerOwned` also separates them from the stack. Ownership
+  grants no access: `callPolicy` reads only `read` and `write`, so a routine
+  may touch an owned byte only through a grant, and `MemoryFrame` keeps
+  every owned byte outside the write grants unchanged. Validity is stated
+  at each access width because a word whose bytes are each mapped can
+  still span two PMA regions. A specification with no owned region means
+  exactly what it meant before the field existed; the source tests prove
+  this equivalence against a frozen copy of the earlier contract.
 - **Other memory** is everything else: RAM outside the image, the caller's
   frames at and above the stack pointer, and device registers. The only
   part a routine may use is the stack the caller supplies below the stack

@@ -124,9 +124,11 @@ check_axiom_paths() {
         flags+=(--restricted-only)
     fi
     mapfile -t arguments < "$logs/axiom-path-arguments" &&
-        lake env lean --run infrastructure/scripts/AxiomPaths.lean "${flags[@]}" "${arguments[@]}"
+        just axiom-paths-for "${flags[@]}" "${arguments[@]}"
 }
 
+# Stream the one-time copy even in quiet mode and keep its diagnostics.
+just seed-proof-cache 2>&1 | tee "$logs/cache-seed.log" >&2
 run_stage dependencies "Lean dependencies" just fetch-proof-deps
 run_stage proof-sources "Proof source audit" python3 infrastructure/scripts/check_proof_sources.py
 
@@ -150,8 +152,9 @@ wait "$harness_job" || harness_status=$?
 report_stage harness "RV32IM harness build" "$harness_status"
 if (( build_status != 0 )); then exit "$build_status"; fi
 
-# The declaration audit is independent of the linked-code checks.
-timed "$logs/axiom-audit.elapsed" just axiom-audit > "$logs/axiom-audit.log" 2>&1 &
+# The declaration audit is independent of the linked-code checks. The build
+# stage above built its modules, so do not start a second, concurrent build.
+timed "$logs/axiom-audit.elapsed" just --no-deps axiom-audit > "$logs/axiom-audit.log" 2>&1 &
 audit_job=$!
 routine_status=$harness_status
 if (( harness_status == 0 )); then
@@ -163,8 +166,6 @@ if (( harness_status == 0 )); then
     report_routine_stage self-tests "Checker self-tests"
     if (( routine_status == 0 )); then
         if [[ "$mode" == verbose ]]; then cat "$logs/routine-checks.log"; fi
-        run_stage axiom-paths "Executed-instruction axiom audit" check_axiom_paths ||
-            routine_status=$?
     elif (( routine_failure_reported )); then
         show_failure routine-checks
     else
@@ -172,9 +173,15 @@ if (( harness_status == 0 )); then
         report_stage routine-checks "Routine checker" "$routine_status"
     fi
 fi
+# Wait for the declaration audit before `check_axiom_paths` invokes
+# `lake build --rehash`, so no Lake build runs while `audit_job` reads `.olean`s.
 audit_status=0
 wait "$audit_job" || audit_status=$?
 report_stage axiom-audit "Declaration axiom audit" "$audit_status"
+if (( routine_status == 0 )); then
+    run_stage axiom-paths "Executed-instruction axiom audit" check_axiom_paths ||
+        routine_status=$?
+fi
 if (( routine_status != 0 || audit_status != 0 )); then exit 1; fi
 
 mapfile -t counterexamples < "$logs/counterexamples"
@@ -194,4 +201,7 @@ fi
 if [[ "$scope" == verify ]]; then
     mapfile -t checked_harness < "$logs/harness-paths"
     run_stage qemu "QEMU tests" python3 infrastructure/scripts/run_harness.py "${checked_harness[0]}"
+    if [[ -f infrastructure/scripts/run_panic_cases.py ]]; then
+        run_stage qemu-panics "QEMU expected-trap tests" python3 -B infrastructure/scripts/run_panic_cases.py
+    fi
 fi

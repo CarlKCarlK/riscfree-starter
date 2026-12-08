@@ -13,7 +13,8 @@ setup:
     #!/usr/bin/env bash
     set -euo pipefail
     just audit-proofs
-    mapfile -t paths < <({{harness}})
+    built=$({{harness}})
+    mapfile -t paths <<< "$built"
     { printf 'import Routines\n'
       cat infrastructure/scripts/StatementDigest.lean infrastructure/scripts/RoutineChecks.lean
       printf '#eval RoutineChecks.setup "%s" "%s" "%s"\n' "${paths[1]}" "${paths[0]}" "{{scratch}}"
@@ -26,21 +27,60 @@ test:
 
 # Run the test cases under QEMU. Passing tests are not a proof.
 emulate:
-    cd infrastructure/emulator && cargo run --locked --release
+    #!/usr/bin/env bash
+    set -euo pipefail
+    built=$({{harness}})
+    mapfile -t paths <<< "$built"
+    python3 infrastructure/scripts/run_harness.py "${paths[0]}"
+    if [[ -f infrastructure/scripts/run_panic_cases.py ]]; then
+        python3 -B infrastructure/scripts/run_panic_cases.py
+    fi
 
 # Print a routine's linked words and disassembly.
 disasm symbol:
     #!/usr/bin/env bash
     set -euo pipefail
-    mapfile -t paths < <({{harness}})
+    built=$({{harness}})
+    mapfile -t paths <<< "$built"
     "{{llvm_objdump}}" -d --disassemble-symbols="{{symbol}}" "${paths[0]}"
 
 # Draft the Lean instruction table for a routine. Lean checks every entry.
-draft-table symbol:
+draft-table symbol mode="table":
     #!/usr/bin/env bash
     set -euo pipefail
-    mapfile -t paths < <({{harness}})
-    python3 infrastructure/scripts/lean_table.py "{{llvm_objdump}}" "${paths[0]}" "{{symbol}}"
+    options=()
+    case {{quote(mode)}} in
+        table) ;;
+        facts) options+=(--facts) ;;
+        decode) options+=(--decode) ;;
+        *) echo 'Usage: just draft-table <symbol> [table|facts|decode]' >&2; exit 2 ;;
+    esac
+    built=$({{harness}})
+    mapfile -t paths <<< "$built"
+    python3 infrastructure/scripts/lean_table.py "{{llvm_objdump}}" "${paths[0]}" {{quote(symbol)}} "${options[@]}"
+
+# Draft the helper symbol names, offsets, and trampoline immediates for a
+# routine that calls a certified compiler helper. Untrusted convenience:
+# `just prove` independently verifies every linked byte in `RoutineChecks.lean`.
+[doc("Resolve certified compiler helpers in the linked ELF for Code.lean and Routines.lean")]
+helper-bindings caller="" elf="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    target={{quote(elf)}}
+    if [[ -z "$target" ]]; then
+        built=$({{harness}})
+        mapfile -t paths <<< "$built"
+        target="${paths[0]}"
+    fi
+    if [[ -n {{quote(caller)}} ]]; then
+        { cat infrastructure/scripts/HelperBindings.lean
+          printf '\n#eval HelperBindings.run "%s" (some "%s")\n' "$target" {{quote(caller)}}
+        } | lake env lean --stdin
+    else
+        { cat infrastructure/scripts/HelperBindings.lean
+          printf '\n#eval HelperBindings.run "%s" none\n' "$target"
+        } | lake env lean --stdin
+    fi
 
 # Print the behavior and the coverage obligation before review.
 # Prints every riscfree definition and structure that the approval digest
@@ -48,70 +88,34 @@ draft-table symbol:
 # The Sail model and Lean's library are digested but not printed.
 [doc("Print a behavioral statement and the shared definitions it is approved with")]
 statement name:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    statement="{{name}}"
-    [[ "$statement" =~ ^Routines(\.[A-Za-z_][A-Za-z0-9_]*)+\.Spec$ ]]
-    lake build "$statement"
-    {
-        printf 'import %s\n' "$statement"
-        cat infrastructure/scripts/StatementDigest.lean
-        printf 'set_option pp.fieldNotation false\nrun_cmd StatementDigest.printReview "%s".toName\n' "$statement"
-    } | lake env lean -DwarningAsError=true --stdin
+    @python3 -B infrastructure/scripts/review_statement.py statement {{quote(name)}}
+
+[doc("Review a routine's specification and shared contract changes since approval")]
+review-statement symbol name="":
+    @python3 -B infrastructure/scripts/review_statement.py review {{quote(symbol)}} {{quote(name)}}
 
 [doc("Compute the approval digest without writing an approval")]
-statement-digest symbol name:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    symbol="{{symbol}}"
-    statement="{{name}}"
-    [[ "$symbol" =~ ^[A-Za-z_][A-Za-z0-9_]*$ && "$statement" =~ ^Routines(\.[A-Za-z_][A-Za-z0-9_]*)+\.Spec$ ]]
-    lake build "$statement" >&2
-    { printf 'import %s\n' "$statement"
-      cat infrastructure/scripts/StatementDigest.lean
-      printf '#eval StatementDigest.printDigest "%s" "%s".toName\n' "$symbol" "$statement"
-    } | lake env lean -DwarningAsError=true --stdin
+statement-digest symbol name="":
+    @python3 -B infrastructure/scripts/review_statement.py digest {{quote(symbol)}} {{quote(name)}}
 
 # For reviewers only: record the digest of behavior and coverage you have read.
 [doc("Reviewers only: approve a behavioral statement and coverage")]
-approve-statement symbol name:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    # Approval is a person's decision. Refuse without an interactive terminal
-    # (coding agents usually run commands without one), and require the
-    # reviewer to type the symbol. `RISCFREE_APPROVE_IN_TEST=1` is for the
-    # checker's own automated tests; agents must never set it. This guards
-    # against accidents; the trusted record is the reviewed Git history.
-    if [[ "${RISCFREE_APPROVE_IN_TEST:-}" != 1 ]]; then
-        if [[ ! -t 0 || ! -t 1 ]]; then
-            echo "approve-statement: run this yourself, in a terminal; approvals are for people" >&2
-            exit 1
-        fi
-    fi
-    record=$(just statement-digest "{{symbol}}" "{{name}}")
-    if [[ "${RISCFREE_APPROVE_IN_TEST:-}" != 1 ]]; then
-        just statement "{{name}}"
-        echo "Digest record: $record"
-        read -r -p "To approve this statement for {{symbol}}, type {{symbol}}: " answer
-        if [[ "$answer" != "{{symbol}}" ]]; then
-            echo "approve-statement: not approved" >&2
-            exit 1
-        fi
-    fi
-    python3 - "{{symbol}}" "{{name}}" "$record" <<'PYTHON'
-    import re
-    import sys
-    from pathlib import Path
+approve-statement symbol name="":
+    @python3 -B infrastructure/scripts/review_statement.py approve {{quote(symbol)}} {{quote(name)}}
 
-    symbol, name, record = sys.argv[1:]
-    fields = record.split()
-    if len(fields) != 3 or fields[:2] != [symbol, name] or not re.fullmatch(r"[0-9a-f]{64}", fields[2]):
-        sys.exit(f"could not compute the digest of {name}")
-    path = Path("proof/Routines/approved-statements.txt")
-    lines = [line for line in path.read_text().splitlines() if line.split()[:1] not in ([symbol], [name])]
-    path.write_text("\n".join(lines + [record]) + "\n")
-    print(f"approved {record}")
-    PYTHON
+[doc("Reviewers only: retire an obsolete approval and keep its saved snapshot")]
+retire-statement symbol:
+    @python3 -B infrastructure/scripts/review_statement.py retire {{quote(symbol)}}
+
+[doc("Make a local ZIP for an outside advisor")]
+[positional-arguments]
+export-advice *args:
+    @python3 -B infrastructure/scripts/export_advice.py "$@"
+
+[doc("Start a separate Git project from this starter commit")]
+[positional-arguments]
+standalone-project *args:
+    @python3 -B infrastructure/scripts/standalone_project.py "$@"
 
 # For people only: start the next experiment from the verified baseline. It
 # archives the current changes as the local ref `refs/experiments/<time>`
@@ -129,11 +133,47 @@ reset-experiment mode="archive":
 mark-baseline:
     @bash infrastructure/scripts/experiment.sh mark-baseline
 
+# List this starter version's experiments, or create a separate proof-free
+# checkout of one: `just experiment <name>`.
+[doc("List experiments, or create a proof-free experiment checkout")]
+[positional-arguments]
+experiment *args:
+    @python3 infrastructure/scripts/select_experiment.py "$@"
+
+# Copy Rust and harness sources into the current checkout without touching Lean.
+[doc("List source-only examples or apply one to this checkout")]
+example name="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    name={{quote(name)}}
+    directory=infrastructure/examples
+    if [[ -z "$name" ]]; then
+        shopt -s nullglob
+        for patch in "$directory"/*.patch; do
+            basename "$patch" .patch
+        done
+        exit 0
+    fi
+    if [[ ! "$name" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ || ! -f "$directory/$name.patch" ]]; then
+        printf 'Unknown source-only example %s. Run just example to list available examples.\n' "$name" >&2
+        exit 2
+    fi
+    patch="$directory/$name.patch"
+    if git apply --reverse --check -- "$patch" 2>/dev/null; then
+        printf 'Source-only example %s is already applied.\n' "$name"
+        exit 0
+    fi
+    # A container volume clone can change ownership after Git writes its index.
+    git status --short --untracked-files=no >/dev/null
+    git apply --check --index -- "$patch"
+    git apply -- "$patch"
+    printf 'Applied %s Rust sources and tests.\n' "$name"
+
 # Remove a routine's statement, proof, nonvacuity, table, registry entry, and
 # approval, keeping its Rust code and test cases, to reconstruct the proof.
 [doc("Remove a routine's proof to reconstruct it; `git restore proof` undoes it")]
 reset-proof symbol:
-    python3 infrastructure/scripts/reset_proof.py "{{symbol}}"
+    python3 -B infrastructure/scripts/reset_proof.py {{quote(symbol)}}
 
 # Verify every routine: the proofs, their axioms, the approved statements, and
 # the linked machine code. Fails unless every function in `src/lib.rs` has an

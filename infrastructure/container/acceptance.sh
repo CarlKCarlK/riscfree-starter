@@ -43,12 +43,14 @@ case "$engine" in
     *) echo "acceptance: unknown container engine $engine" >&2; exit 2 ;;
 esac
 
+# Acceptance runs offline: every container has no network, so a step that
+# needs a download fails here rather than passing on a connected machine.
 container() {
     if [[ "$engine" == wslc ]]; then
         # The Windows CLI prints CRLF, including for Linux console output.
-        "$cli" run --pull never "$@" | tr -d '\r'
+        "$cli" run --pull never --network none "$@" | tr -d '\r'
     else
-        "$cli" run "$@"
+        "$cli" run --network none "$@"
     fi
 }
 
@@ -93,7 +95,8 @@ container --rm --tmpfs /home/ubuntu:uid=1000,gid=1000,mode=0700 \
     "$image" sh -ec "$check_development_home"
 echo "| Private agent state directory writable by the development user | yes |" >> "$summary"
 
-# 1. A fresh clone, then `just verify`.
+# 1. A fresh clone, then verification with startup already out of the way,
+# as when a reader clones inside a running container.
 start=$(date +%s)
 if [[ "$engine" == wslc ]]; then
     "$cli" clone-volume "$source" "$volume" "$image" "$owner"
@@ -101,7 +104,16 @@ else
     git clone -q "$source" "$reader"
 fi
 verify_output="$work/verify-output.log"
-run just verify | tee "$verify_output"
+container --rm --user "$owner" "${workspace[@]}" --entrypoint sh "$image" -ec '
+    if [ ! -w "${HOME:-/}" ]; then
+        HOME=$(mktemp -d)
+        export HOME
+    fi
+    just verify
+    grep -Fq "Copying prebuilt Lean libraries" target/checks/logs/verify.*/cache-seed.log
+' 2>&1 | tee "$verify_output"
+grep -Fq 'Copying prebuilt Lean libraries (about 8 GB).' "$verify_output"
+grep -Eq '^Copied prebuilt Lean libraries in [0-9]+ s\.$' "$verify_output"
 grep -Eq '^PASS QEMU tests[[:blank:]]+[0-9]+\.[0-9]{3} s$' "$verify_output"
 grep -q '^verify: PASS' "$verify_output"
 if grep -q ': rejected as expected$' "$verify_output"; then
@@ -113,7 +125,7 @@ echo "| Fresh clone to \`just verify\` passing (image already pulled) | $verify_
 
 # rustfmt and Clippy are installed for the pinned toolchain. Without a
 # network, rustup cannot download them on demand, so this checks the image.
-container --rm --network none --user "$owner" "${workspace[@]}" "$image" sh -ec '
+container --rm --user "$owner" "${workspace[@]}" "$image" sh -ec '
     channel=$(sed -n "s/^channel = \"\(.*\)\"$/\1/p" rust-toolchain.toml)
     for component in rustfmt clippy; do
         rustup component list --installed | grep -qx "$component-.*"
@@ -174,7 +186,11 @@ echo "| After \`just reset-proof\`: setup and emulate pass, prove rejects the ro
 run just prove
 if [[ "$engine" == wslc ]]; then
     start=$(date +%s)
-    run just verify
+    run just verify 2>&1 | tee "$work/warm-verify-output.log"
+    if grep -Eq '^(Copying|Copied) prebuilt Lean libraries' "$work/warm-verify-output.log"; then
+        echo "acceptance: a warm cache printed copy progress" >&2
+        exit 1
+    fi
     echo "| Warm checkout to just verify passing | $(( $(date +%s) - start )) s |" >> "$summary"
     "$cli" volume rm "$volume"
     trap - EXIT
