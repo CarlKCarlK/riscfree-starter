@@ -51,7 +51,7 @@ theorem programDecodes : ProgramDecodes program :=
   ⟨linkedWordsDecode, by simp [program]⟩
 
 def linkedImage : ExecutableImage :=
-  ⟨entryAddress, program, constantPool, reservedLoadRanges⟩
+  ⟨entryAddress, program, constantPool, protectedLoadRanges, writableStaticLoadRanges⟩
 
 end Routines.<Name>
 ```
@@ -77,6 +77,12 @@ execution reaches the trap word.
 
 ## `Spec.lean`: the statement
 
+To develop a new specification interactively, give
+[docs/specification-metaprompter.md](specification-metaprompter.md) to a
+conversational AI; it will interview you on intended behavior, guide you
+through English and Lean specification development, and generate prompts for
+your coding agents.
+
 Read an approved `Spec.lean` under `proof/Routines/`, such as the default
 starter's `proof/Routines/Popcount128/Spec.lean`, for a working example.
 Define `Spec : Behavior Arguments Input` independently of the machine image.
@@ -98,6 +104,29 @@ requirements, and `WordAt` for the stored bytes. `LinkedTrace.frame` derives
 preservation outside the authorized write regions. An unchanged memory value alone cannot
 establish that the instruction had no write.
 
+### Shared specification definitions (`proof/Riscfree/Spec/`)
+
+When multiple routines share abstract types, memory-layout predicates, or
+representation invariants, place those shared definitions under
+`proof/Riscfree/Spec/<Topic>.lean` (namespace `Riscfree.Spec.<Topic>`).
+
+- **Permitted imports:** `Riscfree.Spec.*` modules may import Lean/Mathlib/Sail
+  libraries, `Riscfree.RV32.*`, `Riscfree.Memory.Model`, and other
+  `Riscfree.Spec.*` modules. `StatementDigest` rejects any import of
+  `Routines.*`, `Memory.*`, or `Helpers.*` anywhere in a specification's
+  transitive closure.
+- **Digests and re-approval:** Every definition in `Riscfree.Spec.*` that a
+  routine's `Spec` depends on enters that routine's SHA-256 approval digest and
+  review snapshot. `just statement` and `just review-statement` print the
+  routine's `Spec` first, then `Riscfree.Spec.*`, then the shared machine
+  contract (`Riscfree.RV32.*`). Editing a shared definition invalidates the
+  approval of every routine that uses it and requires human re-approval.
+- **Reset behavior:** `just reset-proof <symbol>` removes only that single
+  routine's files, registry entry, and approval, leaving `proof/Riscfree/Spec/`
+  intact so sibling routines are not broken. Remove an obsolete shared
+  specification file explicitly (or restore the baseline with
+  `just reset-experiment`).
+
 ### Specification review
 
 Review the routine's specification together with the shared machine contract.
@@ -113,14 +142,19 @@ Review the routine's specification together with the shared machine contract.
   holds exclusively as one region with `owned := true`, and list the routine's
   grants as further regions that may overlap it. `owned` describes exclusively
   held, valid mutable memory under the supported machine model: the shared
-  entry separates the allocation from the stack, every ELF load range, and
-  every other owned allocation, and requires every naturally aligned access
-  of width 1, 2 or 4 within it to be readable and writable memory
-  (`ByteRange.Accessible`). Ownership grants no access. Keep `read` and
-  `write` as narrow as the routine needs on each input, including failure
-  inputs, so ownership never widens what a routine may touch. A zero-size
-  allocation needs no mapping. Do not mark read-only views owned: they may
-  point into image-owned memory.
+  entry separates the allocation from the stack, every protected (executable or
+  read-only) ELF load range (`ExecutableImage.reserved`), and every other owned
+  allocation, and requires every naturally aligned access of width 1, 2 or 4
+  within it to be readable and writable memory (`ByteRange.Accessible`). Owned
+  and writable caller allocations **may** reside in writable static ELF
+  segments (`.data` and `.bss`, `ExecutableImage.writableStatic`), including
+  storage whose contents have changed since program initialization; unrelated
+  static bytes outside write grants stay protected by `MemoryFrame`, and the
+  stack remains disjoint from every ELF load segment (`allLoadRanges`).
+  Ownership grants no access. Keep `read` and `write` as narrow as the routine
+  needs on each input, including failure inputs, so ownership never widens what
+  a routine may touch. A zero-size allocation needs no mapping. Do not mark
+  read-only views owned: they may point into protected read-only image memory.
 - **Address arithmetic.** Bound scaled indexes and sums in natural numbers
   before using machine addresses. A mathematical range may end at
   `2 ^ 32`. A one-past-end pointer that the RV32 code constructs or returns
@@ -137,6 +171,61 @@ Review the routine's specification together with the shared machine contract.
   subsequent operations require, including valid metadata, backing
   storage, and the initialized portion of the object. Check that each
   successful constructor outcome satisfies the next operation's premises.
+
+### Specification composition (`proof/Routines/Composition/`)
+
+Keep three layers distinct when specifying related routines (for example, a
+constructor and a mutator or observer):
+
+1. **Shared representation invariants** (`proof/Riscfree/Spec/<Topic>.lean`):
+   definitions shared across multiple `Spec.lean` files; part of each routine's
+   approval digest.
+2. **Formal specification composition** (`proof/Routines/Composition/<Topic>.lean`):
+   machine-image-independent Lean theorems importing both routines' `Spec.lean`
+   modules and proving that one operation's postcondition and `CallResult`
+   **establish** the relevant preconditions (`domain`, `bind`, preserved
+   ownership/accessibility) of the subsequent operation, subject to explicit
+   caller-supplied obligations between calls (such as a fresh return address,
+   stack space, and any new arguments for the next call).
+3. **Machine-code correctness** (`proof/Routines/<Name>.lean`): `VerifiedCall`
+   proofs binding each routine's `Spec` to its exact linked ELF bytes.
+
+Place composition theorems in `proof/Routines/Composition/<Topic>.lean`, outside
+`proof/Riscfree/Spec/` and outside any individual routine's `Spec.lean` (so they
+do not alter either routine's approval digest and are not deleted by
+`just reset-proof <symbol>`).
+
+Reviewers should inspect each composition theorem's type alongside
+`just review-statement` before approving the constituent specifications, checking
+three complementary guarantees universally (not merely through particular
+examples or concrete witnesses):
+
+- **Composition compatibility:** Confirm that the theorem **establishes** the
+  subsequent operation's required representation invariants and memory
+  preconditions from the prior operation's `post` and `CallResult` (subject to
+  explicit caller obligations), rather than merely re-assuming them as
+  hypotheses.
+- **Composition coverage:** Confirm that for every allowed initial input and
+  finite sequence of operations, a valid execution exists given sufficient
+  caller resources. Conditional composition theorems and concrete witnesses do
+  not establish universal composition coverage. Identify caller resource
+  obligations explicitly, prove their sufficiency, and justify their
+  restrictions (proofs of minimality are not required).
+- **Composition correctness:** Confirm that every execution satisfying the
+  caller obligations produces the specified results and preserves the required
+  invariants, deriving behavioral guarantees from the routines' `VerifiedCall`
+  certificates rather than assuming them as premises. `Riscfree.RV32.FirstReturn`
+  (`FirstReturn`, `FirstReturn.unique`, `CorrectCall.observed`) connects
+  `VerifiedCall` certificates directly to the machine model's unique first
+  return from an admissible entry state.
+- Cover both successful chains and, where failure preserves invariants,
+  post-failure chains.
+
+Run `just check-specs` to typecheck, source-audit, axiom-audit, and
+closure-check `proof/Riscfree/Spec/`, `proof/Routines/*/Spec.lean`, and
+`proof/Routines/Composition/` **independently of machine-code proofs**,
+`proof/Routines.lean`, approvals, Cargo, and QEMU (including right after
+replacing Rust code, before reconciling obsolete registrations or approvals).
 
 From the starter root, review and approve an existing routine with these
 commands.
