@@ -1,6 +1,6 @@
 {
-  "starter_version": "0.1.11",
-  "release_assets": "https://github.com/CarlKCarlK/riscfree-starter/releases/download/v0.1.11/",
+  "starter_version": "0.1.13",
+  "release_assets": "https://github.com/CarlKCarlK/riscfree-starter/releases/download/v0.1.13/",
   "experiments": [
     {
       "name": "popcount",
@@ -8,8 +8,8 @@
       "description": "The starter's popcount128 with its approved specification: prove the linked machine code correct or construct a counterexample certificate.",
       "variants": {
         "proof-free": {
-          "bundle": "popcount-proof-free-0.1.11.bundle",
-          "commit": "93378f98e97ceabf0760c2dad857acf0495f3262"
+          "bundle": "popcount-proof-free-0.1.13.bundle",
+          "commit": "35aea12564e6cc901f7710176380b66577532720"
         }
       }
     },
@@ -19,19 +19,8 @@
       "description": "popcount128 with an extra comparison on its input, with the starter's approved specification: prove the linked machine code correct or construct a counterexample certificate.",
       "variants": {
         "proof-free": {
-          "bundle": "popcount-four-222-proof-free-0.1.11.bundle",
-          "commit": "d57468e3deefd5be5a9b49e82aa8821f8cbbb399"
-        }
-      }
-    },
-    {
-      "name": "popcount-recursive-4128",
-      "title": "Recursive popcount128, 4,128-byte stack budget",
-      "description": "A recursive implementation of popcount128 with an approved specification whose stack budget is 4,128 bytes: prove the linked machine code correct or construct a counterexample certificate.",
-      "variants": {
-        "proof-free": {
-          "bundle": "popcount-recursive-4128-proof-free-0.1.11.bundle",
-          "commit": "5d9ed702e840b534d5fc10b31be5477aca5d315e"
+          "bundle": "popcount-four-222-proof-free-0.1.13.bundle",
+          "commit": "67dc7346905a8da09f89ab691cc91e461e6c9293"
         }
       }
     },
@@ -41,8 +30,8 @@
       "description": "A recursive implementation of popcount128 with the starter's approved specification and its 64-byte stack budget: prove the linked machine code correct or construct a counterexample certificate.",
       "variants": {
         "proof-free": {
-          "bundle": "popcount-recursive-64-proof-free-0.1.11.bundle",
-          "commit": "28be7b4e90f9d4546c7ed034811980fca1a74a71"
+          "bundle": "popcount-recursive-64-proof-free-0.1.13.bundle",
+          "commit": "7979ea01895f2d202d357c0450fd9ac8fa741d3c"
         }
       }
     }
