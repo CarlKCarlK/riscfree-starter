@@ -1,6 +1,6 @@
 {
-  "starter_version": "0.1.13",
-  "release_assets": "https://github.com/CarlKCarlK/riscfree-starter/releases/download/v0.1.13/",
+  "starter_version": "0.1.14",
+  "release_assets": "https://github.com/CarlKCarlK/riscfree-starter/releases/download/v0.1.14/",
   "experiments": [
     {
       "name": "popcount",
@@ -8,8 +8,8 @@
       "description": "The starter's popcount128 with its approved specification: prove the linked machine code correct or construct a counterexample certificate.",
       "variants": {
         "proof-free": {
-          "bundle": "popcount-proof-free-0.1.13.bundle",
-          "commit": "264315574970b927f7c5e3b152a6b779e6757448"
+          "bundle": "popcount-proof-free-0.1.14.bundle",
+          "commit": "33d3abad57fa14f4593eb7c2ed31976a988f3c9a"
         }
       }
     },
@@ -19,8 +19,8 @@
       "description": "popcount128 with an extra comparison on its input, with the starter's approved specification: prove the linked machine code correct or construct a counterexample certificate.",
       "variants": {
         "proof-free": {
-          "bundle": "popcount-four-222-proof-free-0.1.13.bundle",
-          "commit": "b39934f71135964c972688cc4f7afe4baff6bbe8"
+          "bundle": "popcount-four-222-proof-free-0.1.14.bundle",
+          "commit": "540867a3cb65d569cbaaeffbeb5a104caa5a2cfc"
         }
       }
     },
@@ -30,8 +30,8 @@
       "description": "A recursive implementation of popcount128 with the starter's approved specification and its 64-byte stack budget: prove the linked machine code correct or construct a counterexample certificate.",
       "variants": {
         "proof-free": {
-          "bundle": "popcount-recursive-64-proof-free-0.1.13.bundle",
-          "commit": "d5b69dfe062ddf8dccae751301bd5a68fbc0b33f"
+          "bundle": "popcount-recursive-64-proof-free-0.1.14.bundle",
+          "commit": "6e91dd6fba4b98d4609027623dd5e78f87fd0aff"
         }
       }
     }
