@@ -2,7 +2,7 @@
 # uses this list to replace exactly the files it wrote.
 version = "0.1.15"
 riscfree_version = "0.1.0"
-commit = "0eca5d89e52eee4fc4c23e64e5d0b90a3359229c"
+commit = "204a496ce4c60be78ef1419ef61616a909b0dd26"
 dirty = false
 
 [files]
@@ -48,7 +48,7 @@ dirty = false
 "infrastructure/emulator/src/main.rs" = "41402ed7aa65d03453e678d37360f66cbfd31fa1648420dd52b65c4c75c82af1"
 "infrastructure/emulator/src/runtime.rs" = "2a0831e4fd6cffff23b990826d5c89fea14b4f844f03933f3f9e370c8e15df77"
 "infrastructure/examples/boundedvec.patch" = "af85aadb497b52bc643f2ce22992ec53ff97f5436e6189db2fddd80c26fcb071"
-"infrastructure/experiments.json" = "30e4891fbb24bd8646c469d95b592956a4e0e832e171b638e7cf960ae98e9920"
+"infrastructure/experiments.json" = "20963a46f80a2ee9c57561c9aff14da16336e682c46f7dd6d5c38f5e83c04acf"
 "infrastructure/scripts/AxiomAudit.lean" = "44f2bd06a56f3886e55ca19d5789cf1683dec477273b8629e261c844c372a0c3"
 "infrastructure/scripts/AxiomPaths.lean" = "cd07cf52041ad6231758962a0e8747fe37b47dac36d6fd9e022f26dd7f342559"
 "infrastructure/scripts/HelperBindings.lean" = "543141a3edc8f3a1a97e65c65a70a08584f26e3a0b73d5c8d60958b35e2c110d"
@@ -170,8 +170,8 @@ dirty = false
 "proof/Routines/Popcount128/ConcreteWitness.lean" = "cb871d8787df4882fa401c2ba7d2349711b23f190a49efd658f47aff6045b90b"
 "proof/Routines/Popcount128/Nonvacuity.lean" = "b50c48517465c7a72f58dce1940d7bae2963e31458b5ea8821295ba9c05d8ddc"
 "proof/Routines/Popcount128/Spec.lean" = "747c7c1d2f6698e787dbfee81d82fc6876ea7b651b46dce967040dd6f106eefa"
-"proof/Routines/approval-snapshots/popcount128/fa6fff5dacd3307a5275a07bfafed8075b6b252530051821668973dc3b0e69af.json" = "fa6fff5dacd3307a5275a07bfafed8075b6b252530051821668973dc3b0e69af"
-"proof/Routines/approved-statements.txt" = "5d5659b48a35a0cdca5dd74cb8c6120bfd0174f73a91d2c93e4e2807cdce7725"
+"proof/Routines/approval-snapshots/popcount128/47b8048ca4d979b86622342d514293fc09f9981dee0bf6ef207f1c801ea89089.json" = "47b8048ca4d979b86622342d514293fc09f9981dee0bf6ef207f1c801ea89089"
+"proof/Routines/approved-statements.txt" = "bd816b93e85b6be44bd014019177dbe3c98eae21eaef00e0f177e8faba4ee734"
 "rust-toolchain.toml" = "56ed69521ce1fd9372b86c106e7f201c7e69aee88e166db4064e36571d5e8cee"
 "specs/todo.md" = "ed901aeeefa440c3c46066f6893b0f4df6c52b296e967ec9ca62bfd07b18a930"
 "src/lib.rs" = "439df66292bfd2f868f85242202f767895714b222f8cb6c9eda10cf9010e110a"
