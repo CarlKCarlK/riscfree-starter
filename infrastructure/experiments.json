@@ -9,7 +9,7 @@
       "variants": {
         "proof-free": {
           "bundle": "popcount-proof-free-0.1.15.bundle",
-          "commit": "3a210090b6d3e8d01524bed83097b1041bb166c9"
+          "commit": "4b2bf762d99f336ad173a6aefd81545303aebca8"
         }
       }
     }
