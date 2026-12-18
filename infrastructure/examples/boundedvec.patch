@@ -1,0 +1,142 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index a028ab5..fb3ddf6 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,18 +1,50 @@
+-//! The functions whose linked machine code is verified.
++//! A bounded vector of `u32` values in caller-provided storage.
+ //!
+-//! Each verified function is `#[unsafe(no_mangle)] pub extern "C"`, so it has
+-//! a stable symbol and the C calling convention that the Lean proofs assume.
+-//! `just prove` requires a proof in `proof/Routines.lean` for each stable-name
+-//! export and any globally defined Rust helper that survives linking.
++//! The methods are exported under predictable names for machine-code
++//! verification.
+ 
+ #![no_std]
+ 
+-/// Count the one bits in four 32-bit words.
+-#[unsafe(no_mangle)]
+-pub extern "C" fn popcount128(words: &[u32; 4]) -> u8 {
+-    let mut total = 0u8;
+-    for word in words {
+-        total += word.count_ones() as u8;
++use core::mem::MaybeUninit;
++
++/// The outcome of an insertion, returned as a `u32`.
++#[repr(u32)]
++pub enum Status {
++    Success = 0,
++    Full = 1,
++    InvalidIndex = 2,
++}
++
++/// A vector of at most `storage.len()` values. The first `len` slots are
++/// initialized, and `len <= storage.len()`.
++pub struct BoundedVec<'a> {
++    storage: &'a mut [MaybeUninit<u32>],
++    len: usize,
++}
++
++impl<'a> BoundedVec<'a> {
++    /// Returns an empty vector backed by `storage`.
++    #[unsafe(export_name = "bounded_vec_new")]
++    pub fn new(storage: &'a mut [MaybeUninit<u32>]) -> Self {
++        Self { storage, len: 0 }
++    }
++
++    /// Inserts `value` at `index`, returning a [`Status`] as `u32`.
++    /// On failure, leaves the vector unchanged.
++    /// An invalid index takes precedence over a full vector.
++    #[unsafe(export_name = "bounded_vec_insert")]
++    pub fn insert(&mut self, index: usize, value: u32) -> u32 {
++        if index > self.len {
++            return Status::InvalidIndex as u32;
++        }
++        if self.len >= self.storage.len() {
++            return Status::Full as u32;
++        }
++        // Take a subslice so the compiler can eliminate all bounds-check panics.
++        let moved = &mut self.storage[index..=self.len];
++        moved.copy_within(..moved.len() - 1, 1);
++        moved[0].write(value);
++        self.len += 1;
++        Status::Success as u32
+     }
+-    total
+ }
+diff --git a/tests/integration.rs b/tests/integration.rs
+index b960c6d..d7d8bce 100644
+--- a/tests/integration.rs
++++ b/tests/integration.rs
+@@ -3,45 +3,42 @@
+ //! `cargo test` (`just test`) runs them natively, on this computer. The QEMU
+ //! harness (`just emulate`) includes this same file as a module and runs them
+ //! on the linked RISC-V machine code, so the lines marked for tests only are
+-//! left out there. Passing tests are not a proof; `just prove` checks the
+-//! linked machine code against the Lean proofs.
++//! left out there. Both use the library's own types and functions. Passing
++//! tests are not a proof; `just prove` checks the linked machine code against
++//! the Lean proofs.
+ //!
+-//! For a new routine, declare it below, add a function with its cases, and
+-//! call that function from `run`.
++//! For a new routine, add a function with its cases and call it from `run`.
+ 
+-use core::{fmt::Arguments, hint::black_box};
+-
+-use riscfree_starter::popcount128;
++use core::{fmt::Arguments, hint::black_box, mem::MaybeUninit};
++use riscfree_starter::{BoundedVec, Status};
+ 
++/// No case is expected to panic.
+ pub const PANIC_USES_TRAP: bool = false;
+ 
+ /// Run every routine's cases, reporting each line through `print`. A failed
+ /// case panics.
+ pub fn run(mut print: impl FnMut(Arguments<'_>)) {
+-    popcount128_cases(&mut print);
++    bounded_vec_cases();
++    print(format_args!("BoundedVec PASS"));
+ }
+ 
+-// Each case is four words and the number of one bits in them.
+-const POPCOUNT128_CASES: [([u32; 4], u8); 6] = [
+-    ([0, 0, 0, 0], 0),
+-    ([u32::MAX; 4], 128),
+-    ([u32::MAX, u32::MAX, u32::MAX, 0x7fff_ffff], 127),
+-    ([1, 2, 4, 8], 4),
+-    ([0x8000_0000, 0, 0, 1], 2),
+-    ([0xdead_beef, 0x1234_5679, 0x0f0f_0f0f, 0x5555_5555], 70),
+-];
++fn bounded_vec_cases() {
++    // The library is compiled separately and its exported methods are not
++    // inlined, so these calls run the named compiled routines. `black_box`
++    // hides the arguments, so nothing is evaluated at build time.
++    let mut storage = [MaybeUninit::uninit(); 3];
++    let mut vec = BoundedVec::new(black_box(&mut storage));
++    assert_eq!(vec.insert(black_box(0), 10), Status::Success as u32); // [10]
++    assert_eq!(vec.insert(black_box(1), 30), Status::Success as u32); // [10, 30]
++    assert_eq!(vec.insert(black_box(1), 20), Status::Success as u32); // [10, 20, 30]: now full
++    assert_eq!(vec.insert(black_box(1), 40), Status::Full as u32);
++    // An invalid index takes precedence over a full vector.
++    assert_eq!(vec.insert(black_box(4), 40), Status::InvalidIndex as u32);
+ 
+-fn popcount128_cases(mut print: impl FnMut(Arguments<'_>)) {
+-    for (words, expected) in POPCOUNT128_CASES {
+-        // `black_box` keeps the compiler from evaluating the call at build time.
+-        let count = popcount128(black_box(&words));
+-        print(format_args!(
+-            "popcount128([0x{:08x}, 0x{:08x}, 0x{:08x}, 0x{:08x}]) = {count}",
+-            words[0], words[1], words[2], words[3]
+-        ));
+-        assert_eq!(count, expected);
+-    }
+-    print(format_args!("popcount128 PASS"));
++    // The vector's borrow has ended, so its storage can be read.
++    // SAFETY: The three insertions initialized all three slots.
++    let contents = storage.map(|slot| unsafe { slot.assume_init() });
++    assert_eq!(contents, [10, 20, 30]);
+ }
+ 
+ // Tests only: the entry point `cargo test` runs.
